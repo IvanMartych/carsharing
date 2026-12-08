@@ -17,6 +17,7 @@ SQL встроен в бинарный файл команды `migrate`. Фай
 | [011_vehicle_maintenance_note.sql](011_vehicle_maintenance_note.sql) | Развитие заполненной схемы: заметка автомобиля и метаданные загрузки |
 | [012_analytics_indexes.sql](012_analytics_indexes.sql) | Покрывающие индексы для когорты, истории и выручки |
 | [013_cover_report_projection.sql](013_cover_report_projection.sql) | Дополнение проекции индекса поездок по фактическому EXPLAIN |
+| [014_idempotency_row_lock_privilege.sql](014_idempotency_row_lock_privilege.sql) | Право UPDATE для блокировок результатов идемпотентных команд |
 
 ## Применение
 

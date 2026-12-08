@@ -30,7 +30,7 @@ export async function renderCars(root, onBooked) {
             button('Забронировать', async () => {
               await command('/bookings', { car_vin: car.vin });
               notify('Автомобиль забронирован'); onBooked();
-            })))) : empty('Поблизости нет свободных машин', 'Попробуйте увеличить радиус или изменить фильтры.'),
+            }))))) : empty('Поблизости нет свободных машин', 'Попробуйте увеличить радиус или изменить фильтры.'),
       pager(result, load));
   }
   root.append(el('section', { class: 'panel search-panel' }, form(fields, filter, async input => { filter = input; await load(); }, 'Найти автомобиль')), list);
