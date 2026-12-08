@@ -1,0 +1,4893 @@
+openapi: 3.0.3
+info:
+  description: 'Учебный сервис каршеринга: Go/PostgreSQL, браузерные кабинеты трёх ролей. Cookie HttpOnly; изменяющие браузерные запросы same-origin. ID bigint — строки, деньги — целые копейки, точные десятичные величины — строки. Время RFC3339 UTC. Бронирование, старт, завершение и заправка требуют Idempotency-Key. Стандартные ошибки содержат code/message/request_id. Платёж имитируется, расстояние рассчитывается по координатам.'
+  title: Carsharing API
+  version: 1.0.0
+servers:
+  - url: /
+tags:
+  - name: System
+  - name: Accounts
+  - name: Catalog
+  - name: Bookings
+  - name: Trips
+  - name: Reports
+security:
+  - SessionCookie: []
+paths:
+  /:
+    get:
+      operationId: getSystemService
+      responses:
+        "200":
+          content:
+            text/html:
+              schema:
+                type: string
+          description: Интерфейс трёх ролей
+        "400":
+          $ref: '#/components/responses/Error400'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      security: []
+      summary: Браузерный интерфейс
+      tags:
+        - System
+  /api/v1:
+    get:
+      operationId: getSystemAPI
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Service'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      security: []
+      summary: Версия API
+      tags:
+        - System
+  /api/v1/admin/audit:
+    get:
+      description: Только admin. Снимки old_data/new_data формирует PostgreSQL; пароли, сессии и токены в аудит не включаются.
+      operationId: auditHistory
+      parameters:
+        - in: query
+          name: limit
+          required: false
+          schema:
+            default: 20
+            maximum: 100
+            minimum: 1
+            type: integer
+        - in: query
+          name: offset
+          required: false
+          schema:
+            default: 0
+            maximum: 1e+06
+            minimum: 0
+            type: integer
+        - in: query
+          name: from
+          required: false
+          schema:
+            format: date-time
+            type: string
+        - in: query
+          name: to
+          required: false
+          schema:
+            format: date-time
+            type: string
+        - in: query
+          name: entity_type
+          required: false
+          schema:
+            enum:
+              - cars
+              - bookings
+              - trips
+              - tariff_prices
+            type: string
+        - in: query
+          name: operation
+          required: false
+          schema:
+            enum:
+              - INSERT
+              - UPDATE
+              - DELETE
+            type: string
+        - in: query
+          name: actor_user_id
+          required: false
+          schema:
+            $ref: '#/components/schemas/ID'
+        - in: query
+          name: q
+          required: false
+          schema:
+            maxLength: 100
+            type: string
+        - in: query
+          name: sort
+          required: false
+          schema:
+            enum:
+              - id
+              - changed_at
+            type: string
+        - in: query
+          name: order
+          required: false
+          schema:
+            enum:
+              - asc
+              - desc
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditPage'
+          description: Успешный результат
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: Журнал изменений
+      tags:
+        - Reports
+  /api/v1/admin/clients:
+    get:
+      description: Только admin.
+      operationId: listClients
+      parameters:
+        - description: ""
+          in: query
+          name: limit
+          required: false
+          schema:
+            default: 20
+            maximum: 100
+            minimum: 1
+            type: integer
+        - description: ""
+          in: query
+          name: offset
+          required: false
+          schema:
+            default: 0
+            maximum: 1e+06
+            minimum: 0
+            type: integer
+        - description: ""
+          in: query
+          name: sort
+          required: false
+          schema:
+            default: id
+            enum:
+              - id
+              - email
+              - created_at
+            type: string
+        - description: ""
+          in: query
+          name: order
+          required: false
+          schema:
+            default: asc
+            enum:
+              - asc
+              - desc
+            type: string
+        - description: Подстрока без учёта регистра; % и _ не являются шаблонами.
+          in: query
+          name: q
+          required: false
+          schema:
+            maxLength: 100
+            type: string
+        - description: ""
+          in: query
+          name: is_active
+          required: false
+          schema:
+            type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPage'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: Список клиентов
+      tags:
+        - Accounts
+  /api/v1/admin/clients/{id}/status:
+    put:
+      description: Только admin. Блокировка клиента с действующей бронью/поездкой отклоняется.
+      operationId: setClientActive
+      parameters:
+        - description: ""
+          in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ID'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActiveInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: Блокировка или разблокировка клиента
+      tags:
+        - Accounts
+  /api/v1/admin/reports/refresh:
+    post:
+      description: Только admin. Тело {}. CONCURRENTLY, транзакционная advisory lock исключает параллельные обновления. Читатели видят целый предыдущий либо новый снимок.
+      operationId: refreshReports
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyCommand'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportRefresh'
+          description: Успешный результат
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: Обновить материализованный отчёт
+      tags:
+        - Reports
+  /api/v1/admin/staff:
+    get:
+      description: Только admin.
+      operationId: listStaff
+      parameters:
+        - description: ""
+          in: query
+          name: limit
+          required: false
+          schema:
+            default: 20
+            maximum: 100
+            minimum: 1
+            type: integer
+        - description: ""
+          in: query
+          name: offset
+          required: false
+          schema:
+            default: 0
+            maximum: 1e+06
+            minimum: 0
+            type: integer
+        - description: ""
+          in: query
+          name: sort
+          required: false
+          schema:
+            default: id
+            enum:
+              - id
+              - email
+              - created_at
+            type: string
+        - description: ""
+          in: query
+          name: order
+          required: false
+          schema:
+            default: asc
+            enum:
+              - asc
+              - desc
+            type: string
+        - description: Подстрока без учёта регистра; % и _ не являются шаблонами.
+          in: query
+          name: q
+          required: false
+          schema:
+            maxLength: 100
+            type: string
+        - description: ""
+          in: query
+          name: role
+          required: false
+          schema:
+            enum:
+              - operator
+              - admin
+            type: string
+        - description: ""
+          in: query
+          name: is_active
+          required: false
+          schema:
+            type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPage'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: Список сотрудников
+      tags:
+        - Accounts
+    post:
+      description: Только admin; роль operator или admin.
+      operationId: createStaff
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffInput'
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: Добавить сотрудника
+      tags:
+        - Accounts
+  /api/v1/admin/staff/{id}:
+    delete:
+      description: Только admin. Учётная запись сохраняется; is_active=false. Себя отключить нельзя.
+      operationId: disableStaff
+      parameters:
+        - description: ""
+          in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ID'
+      responses:
+        "204":
+          description: Операция выполнена, тело отсутствует
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: Отключить сотрудника
+      tags:
+        - Accounts
+    get:
+      description: Только admin.
+      operationId: getStaff
+      parameters:
+        - description: ""
+          in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ID'
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: Сотрудник по ID
+      tags:
+        - Accounts
+    put:
+      description: Только admin. Нельзя отключить себя или снять свои права admin. Роль и активность действуют на существующие сессии при следующем запросе.
+      operationId: updateStaff
+      parameters:
+        - description: ""
+          in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ID'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffUpdate'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: Изменить сотрудника
+      tags:
+        - Accounts
+  /api/v1/auth/login:
+    post:
+      description: Случайный токен передаётся только в cookie. В JSON и журнал он не включается. Cookie HttpOnly, SameSite=Lax, Path=/; Secure настраивается AUTH_COOKIE_SECURE. TTL по умолчанию 24 часа.
+      operationId: login
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+          description: Успешный ответ
+          headers:
+            Set-Cookie:
+              description: carsharing_session=<opaque>; Path=/; HttpOnly; SameSite=Lax
+              schema:
+                type: string
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      security: []
+      summary: Вход
+      tags:
+        - Accounts
+  /api/v1/auth/logout:
+    post:
+      description: Идемпотентно удаляет текущую сессию и очищает cookie; отсутствие сессии допустимо.
+      operationId: logout
+      responses:
+        "204":
+          description: Операция выполнена, тело отсутствует
+        "400":
+          $ref: '#/components/responses/Error400'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      security: []
+      summary: Выход
+      tags:
+        - Accounts
+  /api/v1/auth/register:
+    post:
+      description: Создаёт только роль client; вход выполняется отдельно. Уникальны email и номер удостоверения.
+      operationId: registerClient
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterInput'
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      security: []
+      summary: Регистрация клиента
+      tags:
+        - Accounts
+  /api/v1/available-cars:
+    get:
+      description: Любая авторизованная роль. Статус in_service, нет действующей брони/поездки, достаточно топлива, доступна активная категория с текущей ценой. Фактическое истечение учитывается независимо от фоновой задачи. Гаверсинус, расстояние округлено до 0.001 м; radius_m включает границу. Сортировка расстояния числовая, дополнительный ключ VIN. Поиск ничего не резервирует; создание брони повторно проверяет условия. Цена поиска не фиксируется на всю будущую поездку.
+      operationId: searchAvailableCars
+      parameters:
+        - description: ""
+          in: query
+          name: limit
+          required: false
+          schema:
+            default: 20
+            maximum: 100
+            minimum: 1
+            type: integer
+        - description: ""
+          in: query
+          name: offset
+          required: false
+          schema:
+            default: 0
+            maximum: 1e+06
+            minimum: 0
+            type: integer
+        - description: ""
+          in: query
+          name: sort
+          required: false
+          schema:
+            default: distance_m
+            enum:
+              - distance_m
+              - vin
+              - price_per_minute_kopecks
+            type: string
+        - description: ""
+          in: query
+          name: order
+          required: false
+          schema:
+            default: asc
+            enum:
+              - asc
+              - desc
+            type: string
+        - description: Подстрока без учёта регистра; % и _ не являются шаблонами.
+          in: query
+          name: q
+          required: false
+          schema:
+            maxLength: 100
+            type: string
+        - description: ""
+          in: query
+          name: latitude
+          required: true
+          schema:
+            maximum: 90
+            minimum: -90
+            type: number
+        - description: ""
+          in: query
+          name: longitude
+          required: true
+          schema:
+            maximum: 180
+            minimum: -180
+            type: number
+        - description: 'Радиус в метрах: 100–50000 включительно.'
+          in: query
+          name: radius_m
+          required: false
+          schema:
+            default: "5000"
+            description: Десятичная строка, не более трёх знаков после точки; без экспоненты.
+            example: "45.000"
+            pattern: ^[0-9]{1,9}(\.[0-9]{1,3})?$
+            type: string
+        - description: ""
+          in: query
+          name: tariff_category_id
+          required: false
+          schema:
+            $ref: '#/components/schemas/ID'
+        - description: ""
+          in: query
+          name: transmission
+          required: false
+          schema:
+            enum:
+              - automatic
+              - manual
+            type: string
+        - description: ""
+          in: query
+          name: min_seats
+          required: false
+          schema:
+            default: 0
+            maximum: 9
+            minimum: 0
+            type: integer
+        - description: Максимум копеек в минуту; 0 — без ограничения.
+          in: query
+          name: max_price_kopecks
+          required: false
+          schema:
+            default: 0
+            maximum: 1e+06
+            minimum: 0
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AvailableCarPage'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: Поиск доступных машин
+      tags:
+        - Bookings
+  /api/v1/bookings:
+    get:
+      description: Только client; данные других пользователей не включаются. q ищет по VIN. Фактически истёкшая active показывается и фильтруется как expired; closed_at=expires_at. Чтение не изменяет БД.
+      operationId: listOwnBookings
+      parameters:
+        - description: ""
+          in: query
+          name: limit
+          required: false
+          schema:
+            default: 20
+            maximum: 100
+            minimum: 1
+            type: integer
+        - description: ""
+          in: query
+          name: offset
+          required: false
+          schema:
+            default: 0
+            maximum: 1e+06
+            minimum: 0
+            type: integer
+        - description: ""
+          in: query
+          name: sort
+          required: false
+          schema:
+            default: id
+            enum:
+              - id
+              - created_at
+              - expires_at
+            type: string
+        - description: ""
+          in: query
+          name: order
+          required: false
+          schema:
+            default: asc
+            enum:
+              - asc
+              - desc
+            type: string
+        - description: Подстрока без учёта регистра; % и _ не являются шаблонами.
+          in: query
+          name: q
+          required: false
+          schema:
+            maxLength: 100
+            type: string
+        - description: ""
+          in: query
+          name: status
+          required: false
+          schema:
+            enum:
+              - active
+              - cancelled
+              - expired
+              - used
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookingPage'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: Свои брони
+      tags:
+        - Bookings
+    post:
+      description: Только client. По умолчанию бронь на 15 минут; время задаёт PostgreSQL после блокировок. Нельзя иметь вторую действующую бронь/поездку; машина также не может быть занята. Повтор того же ключа и VIN возвращает первоначальные 201 и JSON без продления срока, даже после изменения состояния брони. Для актуального состояния использовать GET. Неудачная команда не расходует ключ.
+      operationId: createBooking
+      parameters:
+        - description: Обязательный ключ команды. Пользователь + тип операции + ключ; одинаковые поля воспроизводят прежний успешный ответ, другие поля дают 409. Срок хранения по умолчанию 24 часа. После сетевой ошибки повторять с прежним ключом.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            maxLength: 128
+            minLength: 16
+            pattern: ^[A-Za-z0-9_-]{16,128}$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewBookingInput'
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: Забронировать автомобиль
+      tags:
+        - Bookings
+  /api/v1/bookings/{id}:
+    get:
+      description: Только client; чужая бронь возвращает 404. Фактическое истечение учитывается без ожидания фоновой обработки.
+      operationId: getOwnBooking
+      parameters:
+        - description: ""
+          in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ID'
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: Своя бронь по ID
+      tags:
+        - Bookings
+  /api/v1/bookings/{id}/cancel:
+    post:
+      description: Только client, тело {}. До expires_at бронь переходит в cancelled. Повтор отмены cancelled с другим ключом возвращает тот же результат. При равенстве времени expires_at и после него сервер фиксирует expired с closed_at=expires_at, затем возвращает 409 BOOKING_EXPIRED. Использованная бронь даёт 409 BOOKING_ALREADY_USED. Чужая — 404.
+      operationId: cancelBooking
+      parameters:
+        - description: ""
+          in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ID'
+        - description: Обязательный ключ команды. Пользователь + тип операции + ключ; одинаковые поля воспроизводят прежний успешный ответ, другие поля дают 409. Срок хранения по умолчанию 24 часа. После сетевой ошибки повторять с прежним ключом.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            maxLength: 128
+            minLength: 16
+            pattern: ^[A-Za-z0-9_-]{16,128}$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyCommand'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: Отменить свою бронь
+      tags:
+        - Bookings
+  /api/v1/bookings/{id}/start:
+    post:
+      description: Только client; тело {}. Старт строго раньше expires_at. Под блокировками повторно проверяются машина, топливо и активность категории; версия цены выбирается на момент старта. Начальные координаты/топливо/норматив сохраняются из БД. Поездка и перевод брони в used фиксируются атомарно. При фактическом истечении фиксируется expired и возвращается 409 BOOKING_EXPIRED. Повтор того же ключа возвращает первоначальный ответ; повтор старта с новым ключом возвращает уже созданную поездку с 200.
+      operationId: startTrip
+      parameters:
+        - description: ""
+          in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ID'
+        - description: Обязательный ключ команды. Пользователь + тип операции + ключ; одинаковые поля воспроизводят прежний успешный ответ, другие поля дают 409. Срок хранения по умолчанию 24 часа. После сетевой ошибки повторять с прежним ключом.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            maxLength: 128
+            minLength: 16
+            pattern: ^[A-Za-z0-9_-]{16,128}$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmptyCommand'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trip'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trip'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: Начать поездку по своей брони
+      tags:
+        - Trips
+  /api/v1/bookings/current:
+    get:
+      description: Только client. booking=null при отсутствии действующей брони; server_time помогает показать таймер. Граница expires_at уже считается истечением.
+      operationId: getCurrentBooking
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentBooking'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: Текущая действующая бронь
+      tags:
+        - Bookings
+  /api/v1/car-models:
+    get:
+      description: 'Чтение: operator/admin. Изменения: operator. Используемая модель защищена ограничениями БД. Неизвестные и повторные query-параметры отклоняются. Порядок стабилизируется ключом объекта.'
+      operationId: listModels
+      parameters:
+        - description: ""
+          in: query
+          name: limit
+          required: false
+          schema:
+            default: 20
+            maximum: 100
+            minimum: 1
+            type: integer
+        - description: ""
+          in: query
+          name: offset
+          required: false
+          schema:
+            default: 0
+            maximum: 1e+06
+            minimum: 0
+            type: integer
+        - description: ""
+          in: query
+          name: sort
+          required: false
+          schema:
+            default: id
+            enum:
+              - id
+              - brand
+              - model_name
+              - model_year
+            type: string
+        - description: ""
+          in: query
+          name: order
+          required: false
+          schema:
+            default: asc
+            enum:
+              - asc
+              - desc
+            type: string
+        - description: Подстрока без учёта регистра; % и _ не являются шаблонами.
+          in: query
+          name: q
+          required: false
+          schema:
+            maxLength: 100
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModelPage'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: 'Список: car-models'
+      tags:
+        - Catalog
+    post:
+      description: 'Чтение: operator/admin. Изменения: operator. Используемая модель защищена ограничениями БД.'
+      operationId: createModel
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModelInput'
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Model'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: 'Создать: car-models'
+      tags:
+        - Catalog
+  /api/v1/car-models/{id}:
+    delete:
+      description: 'Чтение: operator/admin. Изменения: operator. Используемая модель защищена ограничениями БД.'
+      operationId: deleteModel
+      parameters:
+        - description: ""
+          in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ID'
+      responses:
+        "204":
+          description: Операция выполнена, тело отсутствует
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: 'Удалить: car-models'
+      tags:
+        - Catalog
+    get:
+      description: 'Чтение: operator/admin. Изменения: operator. Используемая модель защищена ограничениями БД.'
+      operationId: getModel
+      parameters:
+        - description: ""
+          in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ID'
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Model'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: 'Получить: car-models'
+      tags:
+        - Catalog
+    put:
+      description: 'Чтение: operator/admin. Изменения: operator. Используемая модель защищена ограничениями БД. PUT заменяет все изменяемые поля; обязательные поля нельзя опускать.'
+      operationId: updateModel
+      parameters:
+        - description: ""
+          in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ID'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ModelInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Model'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: 'Изменить: car-models'
+      tags:
+        - Catalog
+  /api/v1/cars:
+    get:
+      description: 'Чтение: operator/admin. Изменения: operator. VIN и модель неизменяемы. Занятый автомобиль менять нельзя; исторические ссылки препятствуют удалению. Неизвестные и повторные query-параметры отклоняются. Порядок стабилизируется ключом объекта.'
+      operationId: listCars
+      parameters:
+        - description: ""
+          in: query
+          name: limit
+          required: false
+          schema:
+            default: 20
+            maximum: 100
+            minimum: 1
+            type: integer
+        - description: ""
+          in: query
+          name: offset
+          required: false
+          schema:
+            default: 0
+            maximum: 1e+06
+            minimum: 0
+            type: integer
+        - description: ""
+          in: query
+          name: sort
+          required: false
+          schema:
+            default: vin
+            enum:
+              - vin
+              - registration_number
+              - fuel_l
+              - status
+            type: string
+        - description: ""
+          in: query
+          name: order
+          required: false
+          schema:
+            default: asc
+            enum:
+              - asc
+              - desc
+            type: string
+        - description: Подстрока без учёта регистра; % и _ не являются шаблонами.
+          in: query
+          name: q
+          required: false
+          schema:
+            maxLength: 100
+            type: string
+        - description: ""
+          in: query
+          name: status
+          required: false
+          schema:
+            enum:
+              - in_service
+              - maintenance
+              - retired
+            type: string
+        - description: ""
+          in: query
+          name: model_id
+          required: false
+          schema:
+            $ref: '#/components/schemas/ID'
+        - description: ""
+          in: query
+          name: tariff_category_id
+          required: false
+          schema:
+            $ref: '#/components/schemas/ID'
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarPage'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: 'Список: cars'
+      tags:
+        - Catalog
+    post:
+      description: 'Чтение: operator/admin. Изменения: operator. VIN и модель неизменяемы. Занятый автомобиль менять нельзя; исторические ссылки препятствуют удалению.'
+      operationId: createCar
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewCarInput'
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Car'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: 'Создать: cars'
+      tags:
+        - Catalog
+  /api/v1/cars/{vin}:
+    delete:
+      description: 'Чтение: operator/admin. Изменения: operator. VIN и модель неизменяемы. Занятый автомобиль менять нельзя; исторические ссылки препятствуют удалению.'
+      operationId: deleteCar
+      parameters:
+        - description: ""
+          in: path
+          name: vin
+          required: true
+          schema:
+            example: XTA21900000000001
+            pattern: ^[A-HJ-NPR-Z0-9]{17}$
+            type: string
+      responses:
+        "204":
+          description: Операция выполнена, тело отсутствует
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: 'Удалить: cars'
+      tags:
+        - Catalog
+    get:
+      description: 'Чтение: operator/admin. Изменения: operator. VIN и модель неизменяемы. Занятый автомобиль менять нельзя; исторические ссылки препятствуют удалению.'
+      operationId: getCar
+      parameters:
+        - description: ""
+          in: path
+          name: vin
+          required: true
+          schema:
+            example: XTA21900000000001
+            pattern: ^[A-HJ-NPR-Z0-9]{17}$
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Car'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: 'Получить: cars'
+      tags:
+        - Catalog
+    put:
+      description: 'Чтение: operator/admin. Изменения: operator. VIN и модель неизменяемы. Занятый автомобиль менять нельзя; исторические ссылки препятствуют удалению. PUT заменяет все изменяемые поля; обязательные поля нельзя опускать.'
+      operationId: updateCar
+      parameters:
+        - description: ""
+          in: path
+          name: vin
+          required: true
+          schema:
+            example: XTA21900000000001
+            pattern: ^[A-HJ-NPR-Z0-9]{17}$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CarInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Car'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: 'Изменить: cars'
+      tags:
+        - Catalog
+  /api/v1/cars/{vin}/orders:
+    get:
+      description: Только operator/admin. LEFT JOIN сохраняет отмены и истечения без поездок. Интервал [from,to), максимум 366 дней.
+      operationId: carOrderHistory
+      parameters:
+        - in: query
+          name: limit
+          required: false
+          schema:
+            default: 20
+            maximum: 100
+            minimum: 1
+            type: integer
+        - in: query
+          name: offset
+          required: false
+          schema:
+            default: 0
+            maximum: 1e+06
+            minimum: 0
+            type: integer
+        - in: query
+          name: from
+          required: false
+          schema:
+            format: date-time
+            type: string
+        - in: query
+          name: to
+          required: false
+          schema:
+            format: date-time
+            type: string
+        - in: path
+          name: vin
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: sort
+          required: false
+          schema:
+            enum:
+              - id
+              - created_at
+            type: string
+        - in: query
+          name: order
+          required: false
+          schema:
+            enum:
+              - asc
+              - desc
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarOrderPage'
+          description: Успешный результат
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: Бронирования и поездки автомобиля
+      tags:
+        - Reports
+  /api/v1/cars/{vin}/refuel:
+    post:
+      description: Только operator. Нет действующей брони/поездки, автомобиль не retired. Сохраняет целевой остаток и unavailable_until=время операции+12 часов по умолчанию; длительность настраивается REFUEL_UNAVAILABLE_DURATION. Остаток выше бака отклоняется. Статус/координаты не меняются. Повтор того же ключа с тем же VIN и нормализованным топливом возвращает прежний ответ без продления недоступности. Это учебная операция, внешнего оборудования нет.
+      operationId: refuelCar
+      parameters:
+        - description: ""
+          in: path
+          name: vin
+          required: true
+          schema:
+            example: XTA21900000000001
+            pattern: ^[A-HJ-NPR-Z0-9]{17}$
+            type: string
+        - description: Обязательный ключ команды. Пользователь + тип операции + ключ; одинаковые поля воспроизводят прежний успешный ответ, другие поля дают 409. Срок хранения по умолчанию 24 часа. После сетевой ошибки повторять с прежним ключом.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            maxLength: 128
+            minLength: 16
+            pattern: ^[A-Za-z0-9_-]{16,128}$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefuelInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Car'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: Заправить свободный автомобиль
+      tags:
+        - Catalog
+  /api/v1/cars/import:
+    post:
+      description: Только operator. UTF-8 CSV с точным заголовком из assets/cars-example.csv. До 5 МиБ, до 5000 записей. Проверка всех строк до INSERT; одна транзакция. Ошибка — ни одна строка не сохранена. Ссылки модели/категории и предел бака проверяются в БД. Ошибки конкурентной уникальности возвращаются как общий 409.
+      operationId: importCars
+      parameters: []
+      requestBody:
+        content:
+          text/csv:
+            schema:
+              format: binary
+              type: string
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportResult'
+          description: Успешный результат
+        "400":
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Error'
+                  - $ref: '#/components/schemas/ImportResult'
+          description: Построчный отчёт, imported=0
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: Пакетный CSV-импорт автомобилей
+      tags:
+        - Reports
+  /api/v1/finish-zones:
+    get:
+      description: 'Чтение: все роли; клиент видит только активные зоны. Изменения: admin. Координаты округляются до шести знаков. Неизвестные и повторные query-параметры отклоняются. Порядок стабилизируется ключом объекта.'
+      operationId: listZones
+      parameters:
+        - description: ""
+          in: query
+          name: limit
+          required: false
+          schema:
+            default: 20
+            maximum: 100
+            minimum: 1
+            type: integer
+        - description: ""
+          in: query
+          name: offset
+          required: false
+          schema:
+            default: 0
+            maximum: 1e+06
+            minimum: 0
+            type: integer
+        - description: ""
+          in: query
+          name: sort
+          required: false
+          schema:
+            default: id
+            enum:
+              - id
+              - name
+              - radius_m
+            type: string
+        - description: ""
+          in: query
+          name: order
+          required: false
+          schema:
+            default: asc
+            enum:
+              - asc
+              - desc
+            type: string
+        - description: Подстрока без учёта регистра; % и _ не являются шаблонами.
+          in: query
+          name: q
+          required: false
+          schema:
+            maxLength: 100
+            type: string
+        - description: ""
+          in: query
+          name: is_active
+          required: false
+          schema:
+            type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ZonePage'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: 'Список: finish-zones'
+      tags:
+        - Catalog
+    post:
+      description: 'Чтение: все роли; клиент видит только активные зоны. Изменения: admin. Координаты округляются до шести знаков.'
+      operationId: createZone
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ZoneInput'
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Zone'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: 'Создать: finish-zones'
+      tags:
+        - Catalog
+  /api/v1/finish-zones/{id}:
+    delete:
+      description: 'Чтение: все роли; клиент видит только активные зоны. Изменения: admin. Координаты округляются до шести знаков.'
+      operationId: deleteZone
+      parameters:
+        - description: ""
+          in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ID'
+      responses:
+        "204":
+          description: Операция выполнена, тело отсутствует
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: 'Удалить: finish-zones'
+      tags:
+        - Catalog
+    get:
+      description: 'Чтение: все роли; клиент видит только активные зоны. Изменения: admin. Координаты округляются до шести знаков.'
+      operationId: getZone
+      parameters:
+        - description: ""
+          in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ID'
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Zone'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: 'Получить: finish-zones'
+      tags:
+        - Catalog
+    put:
+      description: 'Чтение: все роли; клиент видит только активные зоны. Изменения: admin. Координаты округляются до шести знаков. PUT заменяет все изменяемые поля; обязательные поля нельзя опускать.'
+      operationId: updateZone
+      parameters:
+        - description: ""
+          in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ID'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ZoneInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Zone'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: 'Изменить: finish-zones'
+      tags:
+        - Catalog
+  /api/v1/history/trips:
+    get:
+      description: Только client, только собственные поездки. Интервал [from,to), UTC, по умолчанию последние 30 дней; максимум 366 дней. order по умолчанию asc.
+      operationId: clientTripHistory
+      parameters:
+        - in: query
+          name: limit
+          required: false
+          schema:
+            default: 20
+            maximum: 100
+            minimum: 1
+            type: integer
+        - in: query
+          name: offset
+          required: false
+          schema:
+            default: 0
+            maximum: 1e+06
+            minimum: 0
+            type: integer
+        - in: query
+          name: from
+          required: false
+          schema:
+            format: date-time
+            type: string
+        - in: query
+          name: to
+          required: false
+          schema:
+            format: date-time
+            type: string
+        - in: query
+          name: q
+          required: false
+          schema:
+            maxLength: 100
+            type: string
+        - in: query
+          name: sort
+          required: false
+          schema:
+            enum:
+              - id
+              - ended_at
+              - total_price_kopecks
+            type: string
+        - in: query
+          name: order
+          required: false
+          schema:
+            enum:
+              - asc
+              - desc
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripHistoryPage'
+          description: Успешный результат
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: История завершённых поездок клиента
+      tags:
+        - Reports
+  /api/v1/me:
+    get:
+      operationId: getProfile
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: Текущий пользователь
+      tags:
+        - Accounts
+    put:
+      description: Любая роль. Оба имени обязательны; пропущенный/null телефон очищается. Email, пароль, роль и удостоверение здесь не меняются.
+      operationId: updateProfile
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: Изменить имя и телефон
+      tags:
+        - Accounts
+  /api/v1/reports/{name}:
+    get:
+      description: 'Только operator/admin. Закрытый список отчётов; фиксированный порядок. Интервал [from,to), до 366 дней. snapshot принимает границы суток UTC и показывает refreshed_at. minimum влияет на HAVING отчёта conversion. Состав колонок: docs/analytics.md; деньги — целые копейки, точные дроби — строки, bigint ID — строки.'
+      operationId: analyticalReport
+      parameters:
+        - in: query
+          name: limit
+          required: false
+          schema:
+            default: 20
+            maximum: 100
+            minimum: 1
+            type: integer
+        - in: query
+          name: offset
+          required: false
+          schema:
+            default: 0
+            maximum: 1e+06
+            minimum: 0
+            type: integer
+        - in: query
+          name: from
+          required: false
+          schema:
+            format: date-time
+            type: string
+        - in: query
+          name: to
+          required: false
+          schema:
+            format: date-time
+            type: string
+        - in: path
+          name: name
+          required: true
+          schema:
+            enum:
+              - revenue
+              - ranking
+              - conversion
+              - clients
+              - dynamics
+              - snapshot
+            type: string
+        - in: query
+          name: minimum
+          required: false
+          schema:
+            default: 0
+            maximum: 1e+06
+            minimum: 0
+            type: integer
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportPage'
+          description: Успешный результат
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: Аналитический отчёт
+      tags:
+        - Reports
+  /api/v1/tariff-categories:
+    get:
+      description: 'Чтение: все роли; клиент видит только активные категории. Изменения: admin. Неизвестные и повторные query-параметры отклоняются. Порядок стабилизируется ключом объекта.'
+      operationId: listCategorys
+      parameters:
+        - description: ""
+          in: query
+          name: limit
+          required: false
+          schema:
+            default: 20
+            maximum: 100
+            minimum: 1
+            type: integer
+        - description: ""
+          in: query
+          name: offset
+          required: false
+          schema:
+            default: 0
+            maximum: 1e+06
+            minimum: 0
+            type: integer
+        - description: ""
+          in: query
+          name: sort
+          required: false
+          schema:
+            default: id
+            enum:
+              - id
+              - name
+              - created_at
+            type: string
+        - description: ""
+          in: query
+          name: order
+          required: false
+          schema:
+            default: asc
+            enum:
+              - asc
+              - desc
+            type: string
+        - description: Подстрока без учёта регистра; % и _ не являются шаблонами.
+          in: query
+          name: q
+          required: false
+          schema:
+            maxLength: 100
+            type: string
+        - description: ""
+          in: query
+          name: is_active
+          required: false
+          schema:
+            type: boolean
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryPage'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: 'Список: tariff-categories'
+      tags:
+        - Catalog
+    post:
+      description: 'Чтение: все роли; клиент видит только активные категории. Изменения: admin.'
+      operationId: createCategory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryInput'
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: 'Создать: tariff-categories'
+      tags:
+        - Catalog
+  /api/v1/tariff-categories/{id}:
+    delete:
+      description: 'Чтение: все роли; клиент видит только активные категории. Изменения: admin.'
+      operationId: deleteCategory
+      parameters:
+        - description: ""
+          in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ID'
+      responses:
+        "204":
+          description: Операция выполнена, тело отсутствует
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: 'Удалить: tariff-categories'
+      tags:
+        - Catalog
+    get:
+      description: 'Чтение: все роли; клиент видит только активные категории. Изменения: admin.'
+      operationId: getCategory
+      parameters:
+        - description: ""
+          in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ID'
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: 'Получить: tariff-categories'
+      tags:
+        - Catalog
+    put:
+      description: 'Чтение: все роли; клиент видит только активные категории. Изменения: admin. PUT заменяет все изменяемые поля; обязательные поля нельзя опускать.'
+      operationId: updateCategory
+      parameters:
+        - description: ""
+          in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ID'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: 'Изменить: tariff-categories'
+      tags:
+        - Catalog
+  /api/v1/tariff-prices:
+    get:
+      description: 'Чтение: operator/admin. Изменения: admin. Периоды [valid_from, valid_to); null valid_to — бесконечность. Новая версия закрывает предыдущую. Менять/удалять можно только последнюю будущую неиспользованную версию; удаление снова открывает предыдущую. valid_to задаёт сервер. Непустой q запрещён. Неизвестные и повторные query-параметры отклоняются. Порядок стабилизируется ключом объекта.'
+      operationId: listPrices
+      parameters:
+        - description: ""
+          in: query
+          name: limit
+          required: false
+          schema:
+            default: 20
+            maximum: 100
+            minimum: 1
+            type: integer
+        - description: ""
+          in: query
+          name: offset
+          required: false
+          schema:
+            default: 0
+            maximum: 1e+06
+            minimum: 0
+            type: integer
+        - description: ""
+          in: query
+          name: sort
+          required: false
+          schema:
+            default: id
+            enum:
+              - id
+              - valid_from
+              - price_per_minute_kopecks
+            type: string
+        - description: ""
+          in: query
+          name: order
+          required: false
+          schema:
+            default: asc
+            enum:
+              - asc
+              - desc
+            type: string
+        - description: ""
+          in: query
+          name: tariff_category_id
+          required: false
+          schema:
+            $ref: '#/components/schemas/ID'
+        - description: Интервал пересечения, нижняя граница включена.
+          in: query
+          name: from
+          required: false
+          schema:
+            format: date-time
+            type: string
+        - description: Верхняя граница исключена; from < to.
+          in: query
+          name: to
+          required: false
+          schema:
+            format: date-time
+            type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PricePage'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: 'Список: tariff-prices'
+      tags:
+        - Catalog
+    post:
+      description: 'Чтение: operator/admin. Изменения: admin. Периоды [valid_from, valid_to); null valid_to — бесконечность. Новая версия закрывает предыдущую. Менять/удалять можно только последнюю будущую неиспользованную версию; удаление снова открывает предыдущую. valid_to задаёт сервер. Непустой q запрещён.'
+      operationId: createPrice
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewPriceInput'
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Price'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: 'Создать: tariff-prices'
+      tags:
+        - Catalog
+  /api/v1/tariff-prices/{id}:
+    delete:
+      description: 'Чтение: operator/admin. Изменения: admin. Периоды [valid_from, valid_to); null valid_to — бесконечность. Новая версия закрывает предыдущую. Менять/удалять можно только последнюю будущую неиспользованную версию; удаление снова открывает предыдущую. valid_to задаёт сервер. Непустой q запрещён.'
+      operationId: deletePrice
+      parameters:
+        - description: ""
+          in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ID'
+      responses:
+        "204":
+          description: Операция выполнена, тело отсутствует
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: 'Удалить: tariff-prices'
+      tags:
+        - Catalog
+    get:
+      description: 'Чтение: operator/admin. Изменения: admin. Периоды [valid_from, valid_to); null valid_to — бесконечность. Новая версия закрывает предыдущую. Менять/удалять можно только последнюю будущую неиспользованную версию; удаление снова открывает предыдущую. valid_to задаёт сервер. Непустой q запрещён.'
+      operationId: getPrice
+      parameters:
+        - description: ""
+          in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ID'
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Price'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: 'Получить: tariff-prices'
+      tags:
+        - Catalog
+    put:
+      description: 'Чтение: operator/admin. Изменения: admin. Периоды [valid_from, valid_to); null valid_to — бесконечность. Новая версия закрывает предыдущую. Менять/удалять можно только последнюю будущую неиспользованную версию; удаление снова открывает предыдущую. valid_to задаёт сервер. Непустой q запрещён. PUT заменяет все изменяемые поля; обязательные поля нельзя опускать.'
+      operationId: updatePrice
+      parameters:
+        - description: ""
+          in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ID'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PriceInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Price'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: 'Изменить: tariff-prices'
+      tags:
+        - Catalog
+  /api/v1/trips/{id}:
+    get:
+      description: Только client; чужая поездка — 404. Активная поездка содержит null в итоговых полях и payment. У завершённой есть один имитированный платёж.
+      operationId: getOwnTrip
+      parameters:
+        - description: ""
+          in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ID'
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trip'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: Своя поездка и платёж
+      tags:
+        - Trips
+  /api/v1/trips/{id}/finish:
+    post:
+      description: Только client. Конечная точка нормализуется до шести знаков. Сервер выбирает подходящую активную зону с минимальным ID в снимке выбора и удерживает её для чтения. SQL считает расстояние по гаверсинусу, расход вверх до 0.001 л и стоимость по начатым минутам (минимум одна) по зафиксированной версии цены. Поездка, конечное состояние машины, один платёж и аудит сохраняются одной транзакцией. Вне зоны — OUTSIDE_FINISH_ZONE, нехватка топлива — INSUFFICIENT_FUEL; поездка остаётся активной. Отключённая после старта категория не мешает завершению. Новый ключ с теми же конечными координатами возвращает прежний итог, с другими — TRIP_ALREADY_FINISHED; последующие изменения зоны не перепроверяют завершённую историю.
+      operationId: finishTrip
+      parameters:
+        - description: ""
+          in: path
+          name: id
+          required: true
+          schema:
+            $ref: '#/components/schemas/ID'
+        - description: Обязательный ключ команды. Пользователь + тип операции + ключ; одинаковые поля воспроизводят прежний успешный ответ, другие поля дают 409. Срок хранения по умолчанию 24 часа. После сетевой ошибки повторять с прежним ключом.
+          in: header
+          name: Idempotency-Key
+          required: true
+          schema:
+            maxLength: 128
+            minLength: 16
+            pattern: ^[A-Za-z0-9_-]{16,128}$
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FinishInput'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trip'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "413":
+          $ref: '#/components/responses/Error413'
+        "415":
+          $ref: '#/components/responses/Error415'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: Завершить поездку и имитировать оплату
+      tags:
+        - Trips
+  /api/v1/trips/current:
+    get:
+      description: Только client. trip=null, если нет активной поездки; server_time — время БД для таймера.
+      operationId: getCurrentTrip
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CurrentTrip'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "401":
+          $ref: '#/components/responses/Error401'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      summary: Текущая активная поездка
+      tags:
+        - Trips
+  /healthz:
+    get:
+      operationId: getSystemLiveness
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Liveness'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      security: []
+      summary: HTTP-сервер отвечает; БД не опрашивается
+      tags:
+        - System
+  /openapi.yaml:
+    get:
+      operationId: getSystemOpenAPI
+      responses:
+        "200":
+          content:
+            application/yaml:
+              schema:
+                type: string
+          description: Встроенная спецификация
+        "400":
+          $ref: '#/components/responses/Error400'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      security: []
+      summary: Скачать спецификацию
+      tags:
+        - System
+  /readyz:
+    get:
+      operationId: getSystemReadiness
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Readiness'
+          description: Успешный ответ
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestID'
+        "400":
+          $ref: '#/components/responses/Error400'
+        "403":
+          $ref: '#/components/responses/Error403'
+        "404":
+          $ref: '#/components/responses/Error404'
+        "405":
+          $ref: '#/components/responses/Error405'
+        "409":
+          $ref: '#/components/responses/Error409'
+        "500":
+          $ref: '#/components/responses/Error500'
+        "503":
+          $ref: '#/components/responses/Error503'
+      security: []
+      summary: Ping PostgreSQL с ограничением времени
+      tags:
+        - System
+components:
+  headers:
+    RequestID:
+      description: Идентификатор запроса в ответе и журнале
+      schema:
+        type: string
+  responses:
+    Error400:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+      description: Неверные поля, параметры или JSON
+    Error401:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+      description: Нет действующей сессии или неверный пароль
+    Error403:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+      description: Недостаточно прав, блокировка или запрос с другого сайта
+    Error404:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+      description: Объект не найден или скрыт для роли
+    Error405:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+      description: Метод не поддерживается
+    Error409:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+      description: Уникальность, занятость, история или другое бизнес-ограничение
+    Error413:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+      description: JSON превышает 64 КиБ
+    Error415:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+      description: Требуется Content-Type application/json
+    Error500:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+      description: Внутренняя ошибка без деталей SQL
+    Error503:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+      description: БД временно недоступна или операция отменена
+  schemas:
+    ActiveInput:
+      additionalProperties: false
+      properties:
+        is_active:
+          type: boolean
+      required:
+        - is_active
+      type: object
+    AuditPage:
+      properties:
+        items:
+          items:
+            properties:
+              actor_user_id:
+                description: Положительный bigint в десятичной строке; не больше 9223372036854775807.
+                example: "1"
+                nullable: true
+                pattern: ^[1-9][0-9]{0,18}$
+                type: string
+              changed_at:
+                format: date-time
+                type: string
+              entity_key:
+                type: string
+              entity_type:
+                type: string
+              id:
+                $ref: '#/components/schemas/ID'
+              new_data:
+                nullable: true
+                type: object
+              old_data:
+                nullable: true
+                type: object
+              operation:
+                enum:
+                  - INSERT
+                  - UPDATE
+                  - DELETE
+                type: string
+              request_id:
+                nullable: true
+                type: string
+            required:
+              - id
+              - entity_type
+              - entity_key
+              - operation
+              - changed_at
+              - actor_user_id
+              - request_id
+              - old_data
+              - new_data
+            type: object
+          type: array
+        limit:
+          maximum: 100
+          minimum: 1
+          type: integer
+        offset:
+          minimum: 0
+          type: integer
+        total:
+          minimum: 0
+          type: integer
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      type: object
+    AvailableCar:
+      properties:
+        billing_rule:
+          enum:
+            - ceil_minute_v1
+          type: string
+        brand:
+          type: string
+        category_name:
+          type: string
+        distance_m:
+          description: Десятичная строка, не более трёх знаков после точки; без экспоненты.
+          example: "45.000"
+          pattern: ^[0-9]{1,9}(\.[0-9]{1,3})?$
+          type: string
+        fuel_l:
+          description: Десятичная строка, не более трёх знаков после точки; без экспоненты.
+          example: "45.000"
+          pattern: ^[0-9]{1,9}(\.[0-9]{1,3})?$
+          type: string
+        latitude:
+          maximum: 90
+          minimum: -90
+          type: number
+        longitude:
+          maximum: 180
+          minimum: -180
+          type: number
+        model_name:
+          type: string
+        model_year:
+          type: integer
+        price_per_minute_kopecks:
+          format: int64
+          type: integer
+        registration_number:
+          type: string
+        seats:
+          type: integer
+        tariff_category_id:
+          $ref: '#/components/schemas/ID'
+        tariff_price_id:
+          $ref: '#/components/schemas/ID'
+        transmission:
+          enum:
+            - automatic
+            - manual
+          type: string
+        vin:
+          example: XTA21900000000001
+          pattern: ^[A-HJ-NPR-Z0-9]{17}$
+          type: string
+      required:
+        - vin
+        - registration_number
+        - brand
+        - model_name
+        - model_year
+        - transmission
+        - seats
+        - tariff_category_id
+        - category_name
+        - fuel_l
+        - latitude
+        - longitude
+        - tariff_price_id
+        - price_per_minute_kopecks
+        - billing_rule
+        - distance_m
+      type: object
+    AvailableCarPage:
+      properties:
+        checked_at:
+          format: date-time
+          type: string
+        items:
+          items:
+            $ref: '#/components/schemas/AvailableCar'
+          type: array
+        limit:
+          type: integer
+        offset:
+          type: integer
+        total:
+          format: int64
+          type: integer
+      required:
+        - items
+        - total
+        - limit
+        - offset
+        - checked_at
+      type: object
+    Booking:
+      properties:
+        car_vin:
+          example: XTA21900000000001
+          pattern: ^[A-HJ-NPR-Z0-9]{17}$
+          type: string
+        closed_at:
+          format: date-time
+          nullable: true
+          type: string
+        created_at:
+          format: date-time
+          type: string
+        expires_at:
+          format: date-time
+          type: string
+        id:
+          $ref: '#/components/schemas/ID'
+        status:
+          enum:
+            - active
+            - cancelled
+            - expired
+            - used
+          type: string
+        user_id:
+          $ref: '#/components/schemas/ID'
+      required:
+        - id
+        - user_id
+        - car_vin
+        - created_at
+        - expires_at
+        - status
+        - closed_at
+      type: object
+    BookingPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/Booking'
+          type: array
+        limit:
+          type: integer
+        offset:
+          type: integer
+        total:
+          format: int64
+          type: integer
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      type: object
+    Car:
+      properties:
+        created_at:
+          format: date-time
+          type: string
+        fuel_l:
+          description: 'Топливо: от 0 до объёма бака модели.'
+          example: "45.000"
+          pattern: ^[0-9]{1,9}(\.[0-9]{1,3})?$
+          type: string
+        latitude:
+          maximum: 90
+          minimum: -90
+          type: number
+        location_updated_at:
+          format: date-time
+          type: string
+        longitude:
+          maximum: 180
+          minimum: -180
+          type: number
+        maintenance_note:
+          maxLength: 2000
+          nullable: true
+          type: string
+        model_id:
+          $ref: '#/components/schemas/ID'
+        registration_number:
+          maxLength: 16
+          minLength: 1
+          type: string
+        status:
+          enum:
+            - in_service
+            - maintenance
+            - retired
+          type: string
+        tariff_category_id:
+          $ref: '#/components/schemas/ID'
+        unavailable_until:
+          format: date-time
+          nullable: true
+          type: string
+        updated_at:
+          format: date-time
+          type: string
+        vin:
+          example: XTA21900000000001
+          pattern: ^[A-HJ-NPR-Z0-9]{17}$
+          type: string
+      required:
+        - registration_number
+        - tariff_category_id
+        - status
+        - fuel_l
+        - latitude
+        - longitude
+        - unavailable_until
+        - vin
+        - model_id
+        - location_updated_at
+        - created_at
+        - updated_at
+      type: object
+    CarInput:
+      additionalProperties: false
+      properties:
+        fuel_l:
+          description: 'Топливо: от 0 до объёма бака модели.'
+          example: "45.000"
+          pattern: ^[0-9]{1,9}(\.[0-9]{1,3})?$
+          type: string
+        latitude:
+          maximum: 90
+          minimum: -90
+          type: number
+        longitude:
+          maximum: 180
+          minimum: -180
+          type: number
+        maintenance_note:
+          maxLength: 2000
+          nullable: true
+          type: string
+        registration_number:
+          maxLength: 16
+          minLength: 1
+          type: string
+        status:
+          enum:
+            - in_service
+            - maintenance
+            - retired
+          type: string
+        tariff_category_id:
+          $ref: '#/components/schemas/ID'
+        unavailable_until:
+          format: date-time
+          nullable: true
+          type: string
+      required:
+        - registration_number
+        - tariff_category_id
+        - status
+        - fuel_l
+        - latitude
+        - longitude
+      type: object
+    CarOrderPage:
+      properties:
+        items:
+          items:
+            properties:
+              amount_kopecks:
+                nullable: true
+                type: integer
+              booking_status:
+                enum:
+                  - active
+                  - used
+                  - cancelled
+                  - expired
+                type: string
+              car_vin:
+                type: string
+              closed_at:
+                format: date-time
+                nullable: true
+                type: string
+              created_at:
+                format: date-time
+                type: string
+              ended_at:
+                format: date-time
+                nullable: true
+                type: string
+              expires_at:
+                format: date-time
+                type: string
+              id:
+                $ref: '#/components/schemas/ID'
+              payment_id:
+                description: Положительный bigint в десятичной строке; не больше 9223372036854775807.
+                example: "1"
+                nullable: true
+                pattern: ^[1-9][0-9]{0,18}$
+                type: string
+              started_at:
+                format: date-time
+                nullable: true
+                type: string
+              total_price_kopecks:
+                nullable: true
+                type: integer
+              trip_id:
+                description: Положительный bigint в десятичной строке; не больше 9223372036854775807.
+                example: "1"
+                nullable: true
+                pattern: ^[1-9][0-9]{0,18}$
+                type: string
+              user_id:
+                $ref: '#/components/schemas/ID'
+            required:
+              - id
+              - user_id
+              - car_vin
+              - created_at
+              - expires_at
+              - booking_status
+              - closed_at
+              - trip_id
+              - started_at
+              - ended_at
+              - total_price_kopecks
+              - payment_id
+              - amount_kopecks
+            type: object
+          type: array
+        limit:
+          maximum: 100
+          minimum: 1
+          type: integer
+        offset:
+          minimum: 0
+          type: integer
+        total:
+          minimum: 0
+          type: integer
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      type: object
+    CarPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/Car'
+          type: array
+        limit:
+          type: integer
+        offset:
+          type: integer
+        total:
+          format: int64
+          type: integer
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      type: object
+    Category:
+      properties:
+        created_at:
+          format: date-time
+          type: string
+        description:
+          maxLength: 2000
+          nullable: true
+          type: string
+        id:
+          $ref: '#/components/schemas/ID'
+        is_active:
+          type: boolean
+        name:
+          maxLength: 80
+          minLength: 1
+          type: string
+        updated_at:
+          format: date-time
+          type: string
+      required:
+        - id
+        - name
+        - description
+        - is_active
+        - created_at
+        - updated_at
+      type: object
+    CategoryInput:
+      additionalProperties: false
+      properties:
+        description:
+          maxLength: 2000
+          nullable: true
+          type: string
+        is_active:
+          type: boolean
+        name:
+          maxLength: 80
+          minLength: 1
+          type: string
+      required:
+        - name
+        - is_active
+      type: object
+    CategoryPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/Category'
+          type: array
+        limit:
+          type: integer
+        offset:
+          type: integer
+        total:
+          format: int64
+          type: integer
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      type: object
+    CurrentBooking:
+      properties:
+        booking:
+          nullable: true
+          properties:
+            car_vin:
+              example: XTA21900000000001
+              pattern: ^[A-HJ-NPR-Z0-9]{17}$
+              type: string
+            closed_at:
+              format: date-time
+              nullable: true
+              type: string
+            created_at:
+              format: date-time
+              type: string
+            expires_at:
+              format: date-time
+              type: string
+            id:
+              $ref: '#/components/schemas/ID'
+            status:
+              enum:
+                - active
+                - cancelled
+                - expired
+                - used
+              type: string
+            user_id:
+              $ref: '#/components/schemas/ID'
+          required:
+            - id
+            - user_id
+            - car_vin
+            - created_at
+            - expires_at
+            - status
+            - closed_at
+          type: object
+        server_time:
+          format: date-time
+          type: string
+      required:
+        - booking
+        - server_time
+      type: object
+    CurrentTrip:
+      properties:
+        server_time:
+          format: date-time
+          type: string
+        trip:
+          nullable: true
+          properties:
+            billable_minutes:
+              format: int64
+              minimum: 1
+              nullable: true
+              type: integer
+            billing_rule:
+              enum:
+                - ceil_minute_v1
+              type: string
+            booking_id:
+              $ref: '#/components/schemas/ID'
+            car_vin:
+              example: XTA21900000000001
+              pattern: ^[A-HJ-NPR-Z0-9]{17}$
+              type: string
+            consumption_l_per_100km:
+              description: Десятичная строка, не более трёх знаков после точки; без экспоненты.
+              example: "45.000"
+              pattern: ^[0-9]{1,9}(\.[0-9]{1,3})?$
+              type: string
+            distance_m:
+              description: Десятичная строка, не более трёх знаков после точки; без экспоненты.
+              example: "45.000"
+              nullable: true
+              pattern: ^[0-9]{1,9}(\.[0-9]{1,3})?$
+              type: string
+            duration_seconds:
+              description: Точная длительность в секундах с шестью дробными знаками.
+              nullable: true
+              pattern: ^[0-9]+\.[0-9]{6}$
+              type: string
+            end_latitude:
+              maximum: 90
+              minimum: -90
+              nullable: true
+              type: number
+            end_longitude:
+              maximum: 180
+              minimum: -180
+              nullable: true
+              type: number
+            ended_at:
+              format: date-time
+              nullable: true
+              type: string
+            finish_zone_id:
+              description: Положительный bigint в десятичной строке; не больше 9223372036854775807.
+              example: "1"
+              nullable: true
+              pattern: ^[1-9][0-9]{0,18}$
+              type: string
+            fuel_used_l:
+              description: Десятичная строка, не более трёх знаков после точки; без экспоненты.
+              example: "45.000"
+              nullable: true
+              pattern: ^[0-9]{1,9}(\.[0-9]{1,3})?$
+              type: string
+            id:
+              $ref: '#/components/schemas/ID'
+            payment:
+              nullable: true
+              properties:
+                amount_kopecks:
+                  format: int64
+                  minimum: 1
+                  type: integer
+                id:
+                  $ref: '#/components/schemas/ID'
+                paid_at:
+                  format: date-time
+                  type: string
+                trip_id:
+                  $ref: '#/components/schemas/ID'
+              required:
+                - id
+                - trip_id
+                - paid_at
+                - amount_kopecks
+              type: object
+            price_per_minute_kopecks:
+              format: int64
+              minimum: 1
+              type: integer
+            start_fuel_l:
+              description: Десятичная строка, не более трёх знаков после точки; без экспоненты.
+              example: "45.000"
+              pattern: ^[0-9]{1,9}(\.[0-9]{1,3})?$
+              type: string
+            start_latitude:
+              maximum: 90
+              minimum: -90
+              type: number
+            start_longitude:
+              maximum: 180
+              minimum: -180
+              type: number
+            started_at:
+              format: date-time
+              type: string
+            tariff_category_id:
+              $ref: '#/components/schemas/ID'
+            tariff_price_id:
+              $ref: '#/components/schemas/ID'
+            total_price_kopecks:
+              format: int64
+              minimum: 1
+              nullable: true
+              type: integer
+            user_id:
+              $ref: '#/components/schemas/ID'
+          required:
+            - id
+            - booking_id
+            - user_id
+            - car_vin
+            - tariff_price_id
+            - tariff_category_id
+            - price_per_minute_kopecks
+            - billing_rule
+            - started_at
+            - start_latitude
+            - start_longitude
+            - start_fuel_l
+            - consumption_l_per_100km
+            - ended_at
+            - end_latitude
+            - end_longitude
+            - finish_zone_id
+            - distance_m
+            - fuel_used_l
+            - total_price_kopecks
+            - billable_minutes
+            - duration_seconds
+            - payment
+          type: object
+      required:
+        - trip
+        - server_time
+      type: object
+    Decimal:
+      description: Десятичная строка, не более трёх знаков после точки; без экспоненты.
+      example: "45.000"
+      pattern: ^[0-9]{1,9}(\.[0-9]{1,3})?$
+      type: string
+    EmptyCommand:
+      additionalProperties: false
+      properties: {}
+      type: object
+    Error:
+      properties:
+        code:
+          example: INVALID_FIELDS
+          type: string
+        fields:
+          items:
+            type: string
+          type: array
+        message:
+          type: string
+        request_id:
+          type: string
+      required:
+        - code
+        - message
+        - request_id
+      type: object
+    FinishInput:
+      additionalProperties: false
+      properties:
+        latitude:
+          maximum: 90
+          minimum: -90
+          type: number
+        longitude:
+          maximum: 180
+          minimum: -180
+          type: number
+      required:
+        - latitude
+        - longitude
+      type: object
+    ID:
+      description: Положительный bigint в десятичной строке; не больше 9223372036854775807.
+      example: "1"
+      pattern: ^[1-9][0-9]{0,18}$
+      type: string
+    ImportIssue:
+      properties:
+        field:
+          type: string
+        line:
+          minimum: 1
+          type: integer
+        message:
+          type: string
+      required:
+        - line
+        - field
+        - message
+      type: object
+    ImportResult:
+      properties:
+        errors:
+          items:
+            $ref: '#/components/schemas/ImportIssue'
+          type: array
+        imported:
+          minimum: 0
+          type: integer
+      required:
+        - imported
+        - errors
+      type: object
+    Liveness:
+      properties:
+        status:
+          enum:
+            - ok
+          type: string
+      required:
+        - status
+      type: object
+    LoginInput:
+      additionalProperties: false
+      properties:
+        email:
+          description: ASCII-адрес; пробелы по краям удаляются, регистр приводится к нижнему.
+          format: email
+          maxLength: 254
+          type: string
+        password:
+          maxLength: 128
+          minLength: 1
+          type: string
+          writeOnly: true
+      required:
+        - email
+        - password
+      type: object
+    Model:
+      properties:
+        brand:
+          maxLength: 80
+          minLength: 1
+          type: string
+        consumption_l_per_100km:
+          description: 'Расход: больше 0 и не больше 100 л/100 км.'
+          example: "45.000"
+          pattern: ^[0-9]{1,9}(\.[0-9]{1,3})?$
+          type: string
+        created_at:
+          format: date-time
+          type: string
+        id:
+          $ref: '#/components/schemas/ID'
+        model_name:
+          maxLength: 100
+          minLength: 1
+          type: string
+        model_year:
+          maximum: 2100
+          minimum: 1980
+          type: integer
+        seats:
+          maximum: 9
+          minimum: 1
+          type: integer
+        tank_capacity_l:
+          description: 'Объём бака: больше 0 и не больше 200 л.'
+          example: "45.000"
+          pattern: ^[0-9]{1,9}(\.[0-9]{1,3})?$
+          type: string
+        transmission:
+          enum:
+            - automatic
+            - manual
+          type: string
+        updated_at:
+          format: date-time
+          type: string
+      required:
+        - id
+        - brand
+        - model_name
+        - model_year
+        - transmission
+        - seats
+        - tank_capacity_l
+        - consumption_l_per_100km
+        - created_at
+        - updated_at
+      type: object
+    ModelInput:
+      additionalProperties: false
+      properties:
+        brand:
+          maxLength: 80
+          minLength: 1
+          type: string
+        consumption_l_per_100km:
+          description: 'Расход: больше 0 и не больше 100 л/100 км.'
+          example: "45.000"
+          pattern: ^[0-9]{1,9}(\.[0-9]{1,3})?$
+          type: string
+        model_name:
+          maxLength: 100
+          minLength: 1
+          type: string
+        model_year:
+          maximum: 2100
+          minimum: 1980
+          type: integer
+        seats:
+          maximum: 9
+          minimum: 1
+          type: integer
+        tank_capacity_l:
+          description: 'Объём бака: больше 0 и не больше 200 л.'
+          example: "45.000"
+          pattern: ^[0-9]{1,9}(\.[0-9]{1,3})?$
+          type: string
+        transmission:
+          enum:
+            - automatic
+            - manual
+          type: string
+      required:
+        - brand
+        - model_name
+        - model_year
+        - transmission
+        - seats
+        - tank_capacity_l
+        - consumption_l_per_100km
+      type: object
+    ModelPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/Model'
+          type: array
+        limit:
+          type: integer
+        offset:
+          type: integer
+        total:
+          format: int64
+          type: integer
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      type: object
+    NewBookingInput:
+      additionalProperties: false
+      properties:
+        car_vin:
+          description: VIN выбранной машины. Регистр нормализуется сервером.
+          example: XTA21900000000001
+          pattern: ^[A-HJ-NPR-Z0-9]{17}$
+          type: string
+      required:
+        - car_vin
+      type: object
+    NewCarInput:
+      additionalProperties: false
+      properties:
+        fuel_l:
+          description: 'Топливо: от 0 до объёма бака модели.'
+          example: "45.000"
+          pattern: ^[0-9]{1,9}(\.[0-9]{1,3})?$
+          type: string
+        latitude:
+          maximum: 90
+          minimum: -90
+          type: number
+        longitude:
+          maximum: 180
+          minimum: -180
+          type: number
+        maintenance_note:
+          maxLength: 2000
+          nullable: true
+          type: string
+        model_id:
+          $ref: '#/components/schemas/ID'
+        registration_number:
+          maxLength: 16
+          minLength: 1
+          type: string
+        status:
+          enum:
+            - in_service
+            - maintenance
+            - retired
+          type: string
+        tariff_category_id:
+          $ref: '#/components/schemas/ID'
+        unavailable_until:
+          format: date-time
+          nullable: true
+          type: string
+        vin:
+          example: XTA21900000000001
+          pattern: ^[A-HJ-NPR-Z0-9]{17}$
+          type: string
+      required:
+        - registration_number
+        - tariff_category_id
+        - status
+        - fuel_l
+        - latitude
+        - longitude
+        - vin
+        - model_id
+      type: object
+    NewPriceInput:
+      additionalProperties: false
+      properties:
+        billing_rule:
+          default: ceil_minute_v1
+          enum:
+            - ceil_minute_v1
+          type: string
+        price_per_minute_kopecks:
+          description: Целые копейки за минуту.
+          format: int64
+          maximum: 1e+06
+          minimum: 1
+          type: integer
+        tariff_category_id:
+          $ref: '#/components/schemas/ID'
+        valid_from:
+          description: Начало периода. Для первой цены можно опустить (время БД); для следующей — явное будущее время.
+          format: date-time
+          type: string
+      required:
+        - price_per_minute_kopecks
+        - tariff_category_id
+      type: object
+    Payment:
+      properties:
+        amount_kopecks:
+          format: int64
+          minimum: 1
+          type: integer
+        id:
+          $ref: '#/components/schemas/ID'
+        paid_at:
+          format: date-time
+          type: string
+        trip_id:
+          $ref: '#/components/schemas/ID'
+      required:
+        - id
+        - trip_id
+        - paid_at
+        - amount_kopecks
+      type: object
+    Price:
+      properties:
+        billing_rule:
+          default: ceil_minute_v1
+          enum:
+            - ceil_minute_v1
+          type: string
+        created_at:
+          format: date-time
+          type: string
+        id:
+          $ref: '#/components/schemas/ID'
+        price_per_minute_kopecks:
+          description: Целые копейки за минуту.
+          format: int64
+          maximum: 1e+06
+          minimum: 1
+          type: integer
+        tariff_category_id:
+          $ref: '#/components/schemas/ID'
+        valid_from:
+          description: Начало периода. Для первой цены можно опустить (время БД); для следующей — явное будущее время.
+          format: date-time
+          type: string
+        valid_to:
+          format: date-time
+          nullable: true
+          type: string
+      required:
+        - id
+        - tariff_category_id
+        - price_per_minute_kopecks
+        - billing_rule
+        - valid_from
+        - valid_to
+        - created_at
+      type: object
+    PriceInput:
+      additionalProperties: false
+      properties:
+        billing_rule:
+          default: ceil_minute_v1
+          enum:
+            - ceil_minute_v1
+          type: string
+        price_per_minute_kopecks:
+          description: Целые копейки за минуту.
+          format: int64
+          maximum: 1e+06
+          minimum: 1
+          type: integer
+        valid_from:
+          description: Начало периода. Для первой цены можно опустить (время БД); для следующей — явное будущее время.
+          format: date-time
+          type: string
+      required:
+        - price_per_minute_kopecks
+        - valid_from
+      type: object
+    PricePage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/Price'
+          type: array
+        limit:
+          type: integer
+        offset:
+          type: integer
+        total:
+          format: int64
+          type: integer
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      type: object
+    ProfileInput:
+      additionalProperties: false
+      properties:
+        first_name:
+          maxLength: 100
+          minLength: 1
+          type: string
+        last_name:
+          maxLength: 100
+          minLength: 1
+          type: string
+        phone:
+          description: Номер + и 10–15 цифр; пробелы, скобки и дефисы удаляются. Пустое значение очищает номер.
+          nullable: true
+          type: string
+      required:
+        - first_name
+        - last_name
+      type: object
+    Readiness:
+      properties:
+        database:
+          enum:
+            - ok
+          type: string
+        status:
+          enum:
+            - ready
+          type: string
+      required:
+        - status
+        - database
+      type: object
+    RefuelInput:
+      additionalProperties: false
+      properties:
+        fuel_l:
+          description: Целевой остаток 0–200 л и не больше вместимости бака. Канонизируется до трёх дробных знаков для ключа команды.
+          example: "45.000"
+          pattern: ^[0-9]{1,9}(\.[0-9]{1,3})?$
+          type: string
+      required:
+        - fuel_l
+      type: object
+    RegisterInput:
+      additionalProperties: false
+      properties:
+        driver_license_number:
+          description: Ровно 10 ASCII-цифр; пробелы и дефисы удаляются. Ведущие нули сохраняются.
+          example: "0012345678"
+          type: string
+        email:
+          description: ASCII-адрес; пробелы по краям удаляются, регистр приводится к нижнему.
+          format: email
+          maxLength: 254
+          type: string
+        first_name:
+          maxLength: 100
+          minLength: 1
+          type: string
+        last_name:
+          maxLength: 100
+          minLength: 1
+          type: string
+        password:
+          description: 12–128 символов Unicode; пробелы сохраняются.
+          maxLength: 128
+          minLength: 12
+          type: string
+          writeOnly: true
+        phone:
+          description: Номер + и 10–15 цифр; пробелы, скобки и дефисы удаляются. Пустое значение очищает номер.
+          nullable: true
+          type: string
+      required:
+        - email
+        - password
+        - first_name
+        - last_name
+        - driver_license_number
+      type: object
+    ReportPage:
+      properties:
+        items:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+        limit:
+          maximum: 100
+          minimum: 1
+          type: integer
+        offset:
+          minimum: 0
+          type: integer
+        refreshed_at:
+          format: date-time
+          type: string
+        total:
+          minimum: 0
+          type: integer
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      type: object
+    ReportRefresh:
+      properties:
+        refreshed_at:
+          format: date-time
+          type: string
+      required:
+        - refreshed_at
+      type: object
+    Service:
+      properties:
+        api:
+          example: /api/v1
+          type: string
+        health:
+          example: /healthz
+          type: string
+        openapi:
+          example: /openapi.yaml
+          type: string
+        ready:
+          example: /readyz
+          type: string
+        service:
+          example: carsharing
+          type: string
+      required:
+        - service
+        - api
+        - health
+        - ready
+        - openapi
+      type: object
+    Session:
+      properties:
+        expires_at:
+          format: date-time
+          type: string
+        user:
+          $ref: '#/components/schemas/User'
+      required:
+        - user
+        - expires_at
+      type: object
+    StaffInput:
+      additionalProperties: false
+      properties:
+        email:
+          description: ASCII-адрес; пробелы по краям удаляются, регистр приводится к нижнему.
+          format: email
+          maxLength: 254
+          type: string
+        first_name:
+          maxLength: 100
+          minLength: 1
+          type: string
+        last_name:
+          maxLength: 100
+          minLength: 1
+          type: string
+        password:
+          description: 12–128 символов Unicode; пробелы сохраняются.
+          maxLength: 128
+          minLength: 12
+          type: string
+          writeOnly: true
+        phone:
+          description: Номер + и 10–15 цифр; пробелы, скобки и дефисы удаляются. Пустое значение очищает номер.
+          nullable: true
+          type: string
+        role:
+          enum:
+            - operator
+            - admin
+          type: string
+      required:
+        - email
+        - password
+        - first_name
+        - last_name
+        - role
+      type: object
+    StaffUpdate:
+      additionalProperties: false
+      properties:
+        email:
+          description: ASCII-адрес; пробелы по краям удаляются, регистр приводится к нижнему.
+          format: email
+          maxLength: 254
+          type: string
+        first_name:
+          maxLength: 100
+          minLength: 1
+          type: string
+        is_active:
+          type: boolean
+        last_name:
+          maxLength: 100
+          minLength: 1
+          type: string
+        phone:
+          description: Номер + и 10–15 цифр; пробелы, скобки и дефисы удаляются. Пустое значение очищает номер.
+          nullable: true
+          type: string
+        role:
+          enum:
+            - operator
+            - admin
+          type: string
+      required:
+        - email
+        - first_name
+        - last_name
+        - role
+        - is_active
+      type: object
+    Trip:
+      properties:
+        billable_minutes:
+          format: int64
+          minimum: 1
+          nullable: true
+          type: integer
+        billing_rule:
+          enum:
+            - ceil_minute_v1
+          type: string
+        booking_id:
+          $ref: '#/components/schemas/ID'
+        car_vin:
+          example: XTA21900000000001
+          pattern: ^[A-HJ-NPR-Z0-9]{17}$
+          type: string
+        consumption_l_per_100km:
+          description: Десятичная строка, не более трёх знаков после точки; без экспоненты.
+          example: "45.000"
+          pattern: ^[0-9]{1,9}(\.[0-9]{1,3})?$
+          type: string
+        distance_m:
+          description: Десятичная строка, не более трёх знаков после точки; без экспоненты.
+          example: "45.000"
+          nullable: true
+          pattern: ^[0-9]{1,9}(\.[0-9]{1,3})?$
+          type: string
+        duration_seconds:
+          description: Точная длительность в секундах с шестью дробными знаками.
+          nullable: true
+          pattern: ^[0-9]+\.[0-9]{6}$
+          type: string
+        end_latitude:
+          maximum: 90
+          minimum: -90
+          nullable: true
+          type: number
+        end_longitude:
+          maximum: 180
+          minimum: -180
+          nullable: true
+          type: number
+        ended_at:
+          format: date-time
+          nullable: true
+          type: string
+        finish_zone_id:
+          description: Положительный bigint в десятичной строке; не больше 9223372036854775807.
+          example: "1"
+          nullable: true
+          pattern: ^[1-9][0-9]{0,18}$
+          type: string
+        fuel_used_l:
+          description: Десятичная строка, не более трёх знаков после точки; без экспоненты.
+          example: "45.000"
+          nullable: true
+          pattern: ^[0-9]{1,9}(\.[0-9]{1,3})?$
+          type: string
+        id:
+          $ref: '#/components/schemas/ID'
+        payment:
+          nullable: true
+          properties:
+            amount_kopecks:
+              format: int64
+              minimum: 1
+              type: integer
+            id:
+              $ref: '#/components/schemas/ID'
+            paid_at:
+              format: date-time
+              type: string
+            trip_id:
+              $ref: '#/components/schemas/ID'
+          required:
+            - id
+            - trip_id
+            - paid_at
+            - amount_kopecks
+          type: object
+        price_per_minute_kopecks:
+          format: int64
+          minimum: 1
+          type: integer
+        start_fuel_l:
+          description: Десятичная строка, не более трёх знаков после точки; без экспоненты.
+          example: "45.000"
+          pattern: ^[0-9]{1,9}(\.[0-9]{1,3})?$
+          type: string
+        start_latitude:
+          maximum: 90
+          minimum: -90
+          type: number
+        start_longitude:
+          maximum: 180
+          minimum: -180
+          type: number
+        started_at:
+          format: date-time
+          type: string
+        tariff_category_id:
+          $ref: '#/components/schemas/ID'
+        tariff_price_id:
+          $ref: '#/components/schemas/ID'
+        total_price_kopecks:
+          format: int64
+          minimum: 1
+          nullable: true
+          type: integer
+        user_id:
+          $ref: '#/components/schemas/ID'
+      required:
+        - id
+        - booking_id
+        - user_id
+        - car_vin
+        - tariff_price_id
+        - tariff_category_id
+        - price_per_minute_kopecks
+        - billing_rule
+        - started_at
+        - start_latitude
+        - start_longitude
+        - start_fuel_l
+        - consumption_l_per_100km
+        - ended_at
+        - end_latitude
+        - end_longitude
+        - finish_zone_id
+        - distance_m
+        - fuel_used_l
+        - total_price_kopecks
+        - billable_minutes
+        - duration_seconds
+        - payment
+      type: object
+    TripHistoryPage:
+      properties:
+        items:
+          items:
+            properties:
+              amount_kopecks:
+                nullable: true
+                type: integer
+              billable_minutes:
+                type: integer
+              booking_id:
+                $ref: '#/components/schemas/ID'
+              car_vin:
+                example: XTA21900000000001
+                pattern: ^[A-HJ-NPR-Z0-9]{17}$
+                type: string
+              distance_m:
+                type: string
+              ended_at:
+                format: date-time
+                type: string
+              fuel_used_l:
+                type: string
+              id:
+                $ref: '#/components/schemas/ID'
+              payment_id:
+                description: Положительный bigint в десятичной строке; не больше 9223372036854775807.
+                example: "1"
+                nullable: true
+                pattern: ^[1-9][0-9]{0,18}$
+                type: string
+              price_per_minute_kopecks:
+                type: integer
+              started_at:
+                format: date-time
+                type: string
+              tariff_category_id:
+                $ref: '#/components/schemas/ID'
+              total_price_kopecks:
+                type: integer
+            required:
+              - id
+              - booking_id
+              - car_vin
+              - started_at
+              - ended_at
+              - tariff_category_id
+              - price_per_minute_kopecks
+              - total_price_kopecks
+              - distance_m
+              - fuel_used_l
+              - billable_minutes
+              - payment_id
+              - amount_kopecks
+            type: object
+          type: array
+        limit:
+          maximum: 100
+          minimum: 1
+          type: integer
+        offset:
+          minimum: 0
+          type: integer
+        total:
+          minimum: 0
+          type: integer
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      type: object
+    User:
+      properties:
+        created_at:
+          format: date-time
+          type: string
+        driver_license_number:
+          description: Только у клиента; у сотрудника поле отсутствует.
+          pattern: ^[0-9]{10}$
+          type: string
+        email:
+          description: ASCII-адрес; пробелы по краям удаляются, регистр приводится к нижнему.
+          format: email
+          maxLength: 254
+          type: string
+        first_name:
+          maxLength: 100
+          minLength: 1
+          type: string
+        id:
+          $ref: '#/components/schemas/ID'
+        is_active:
+          type: boolean
+        last_name:
+          maxLength: 100
+          minLength: 1
+          type: string
+        phone:
+          description: Номер + и 10–15 цифр; пробелы, скобки и дефисы удаляются. Пустое значение очищает номер.
+          nullable: true
+          type: string
+        role:
+          enum:
+            - client
+            - operator
+            - admin
+          type: string
+        updated_at:
+          format: date-time
+          type: string
+      required:
+        - id
+        - email
+        - first_name
+        - last_name
+        - phone
+        - role
+        - is_active
+        - created_at
+        - updated_at
+      type: object
+    UserPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/User'
+          type: array
+        limit:
+          type: integer
+        offset:
+          type: integer
+        total:
+          format: int64
+          type: integer
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      type: object
+    Zone:
+      properties:
+        center_latitude:
+          maximum: 90
+          minimum: -90
+          type: number
+        center_longitude:
+          maximum: 180
+          minimum: -180
+          type: number
+        created_at:
+          format: date-time
+          type: string
+        id:
+          $ref: '#/components/schemas/ID'
+        is_active:
+          type: boolean
+        name:
+          maxLength: 100
+          minLength: 1
+          type: string
+        radius_m:
+          description: 'Радиус: от 1 до 50000 м включительно.'
+          example: "45.000"
+          pattern: ^[0-9]{1,9}(\.[0-9]{1,3})?$
+          type: string
+        updated_at:
+          format: date-time
+          type: string
+      required:
+        - id
+        - name
+        - center_latitude
+        - center_longitude
+        - radius_m
+        - is_active
+        - created_at
+        - updated_at
+      type: object
+    ZoneInput:
+      additionalProperties: false
+      properties:
+        center_latitude:
+          maximum: 90
+          minimum: -90
+          type: number
+        center_longitude:
+          maximum: 180
+          minimum: -180
+          type: number
+        is_active:
+          type: boolean
+        name:
+          maxLength: 100
+          minLength: 1
+          type: string
+        radius_m:
+          description: 'Радиус: от 1 до 50000 м включительно.'
+          example: "45.000"
+          pattern: ^[0-9]{1,9}(\.[0-9]{1,3})?$
+          type: string
+      required:
+        - name
+        - center_latitude
+        - center_longitude
+        - radius_m
+        - is_active
+      type: object
+    ZonePage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/Zone'
+          type: array
+        limit:
+          type: integer
+        offset:
+          type: integer
+        total:
+          format: int64
+          type: integer
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      type: object
+  securitySchemes:
+    SessionCookie:
+      in: cookie
+      name: carsharing_session
+      type: apiKey

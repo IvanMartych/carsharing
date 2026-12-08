@@ -1,0 +1,30 @@
+[
+  {
+    "query": "revenue",
+    "before_ms": 12.996,
+    "before_buffers": 8965,
+    "after_ms": 10.857,
+    "after_buffers": 7723
+  },
+  {
+    "query": "conversion",
+    "before_ms": 10.601,
+    "before_buffers": 663,
+    "after_ms": 5.085,
+    "after_buffers": 138
+  },
+  {
+    "query": "car_history",
+    "before_ms": 1.05,
+    "before_buffers": 143,
+    "after_ms": 0.814,
+    "after_buffers": 124
+  },
+  {
+    "query": "write_1000_bookings",
+    "before_ms": 307.621,
+    "before_buffers": 13259,
+    "after_ms": 335.513,
+    "after_buffers": 15348
+  }
+]

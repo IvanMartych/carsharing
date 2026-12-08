@@ -1,0 +1,67 @@
+erDiagram
+    users ||--o{ bookings : creates
+    car_models ||--o{ cars : describes
+    tariff_categories ||--o{ cars : assigns
+    tariff_categories ||--o{ tariff_prices : versions
+    cars ||--o{ bookings : reserved
+    bookings ||--o| trips : starts
+    tariff_prices ||--o{ trips : fixes
+    finish_zones o|--o{ trips : finishes
+    trips ||--o| payments : paid
+    users {
+        bigint id PK
+        text email UK
+        text role
+        text driver_license_number UK
+    }
+    car_models {
+        bigint id PK
+        text brand
+        text model_name
+        numeric consumption_l_per_100km
+    }
+    cars {
+        text vin PK
+        bigint model_id FK
+        bigint tariff_category_id FK
+        text registration_number UK
+        numeric fuel_l
+    }
+    tariff_categories {
+        bigint id PK
+        text name UK
+        boolean is_active
+    }
+    tariff_prices {
+        bigint id PK
+        bigint tariff_category_id FK
+        bigint price_per_minute_kopecks
+        timestamptz valid_from
+        timestamptz valid_to
+    }
+    bookings {
+        bigint id PK
+        bigint user_id FK
+        text car_vin FK
+        text status
+        timestamptz expires_at
+    }
+    trips {
+        bigint id PK
+        bigint booking_id FK,UK
+        bigint tariff_price_id FK
+        bigint finish_zone_id FK
+        bigint total_price_kopecks
+    }
+    payments {
+        bigint id PK
+        bigint trip_id FK,UK
+        bigint amount_kopecks
+    }
+    finish_zones {
+        bigint id PK
+        text name UK
+        numeric center_latitude
+        numeric center_longitude
+        numeric radius_m
+    }

@@ -1,0 +1,167 @@
+name: cp-db-carsharing
+
+# Общие настройки приложения и интеграционных проверок; пароль администратора здесь не передаётся.
+x-app-environment: &app-environment
+  DATABASE_HOST: postgres
+  DATABASE_PORT: "5432"
+  DATABASE_NAME: ${DATABASE_NAME:-carsharing}
+  DATABASE_USER: ${DATABASE_USER:-carsharing_app}
+  DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
+  DATABASE_SSLMODE: disable
+  DATABASE_MAX_CONNECTIONS: ${DATABASE_MAX_CONNECTIONS:-10}
+  DATABASE_MIN_CONNECTIONS: ${DATABASE_MIN_CONNECTIONS:-0}
+  DATABASE_CONNECT_TIMEOUT: ${DATABASE_CONNECT_TIMEOUT:-5s}
+  DATABASE_PING_TIMEOUT: ${DATABASE_PING_TIMEOUT:-2s}
+  DATABASE_MAX_CONNECTION_LIFETIME: ${DATABASE_MAX_CONNECTION_LIFETIME:-1h}
+  DATABASE_MAX_CONNECTION_IDLE_TIME: ${DATABASE_MAX_CONNECTION_IDLE_TIME:-5m}
+  HTTP_ADDRESS: ":8080"
+  HTTP_READ_HEADER_TIMEOUT: ${HTTP_READ_HEADER_TIMEOUT:-5s}
+  HTTP_READ_TIMEOUT: ${HTTP_READ_TIMEOUT:-10s}
+  HTTP_WRITE_TIMEOUT: ${HTTP_WRITE_TIMEOUT:-15s}
+  HTTP_IDLE_TIMEOUT: ${HTTP_IDLE_TIMEOUT:-60s}
+  HTTP_SHUTDOWN_TIMEOUT: ${HTTP_SHUTDOWN_TIMEOUT:-10s}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  HTTP_REQUEST_TIMEOUT: ${HTTP_REQUEST_TIMEOUT:-10s}
+  AUTH_SESSION_TTL: ${AUTH_SESSION_TTL:-24h}
+  AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
+  BOOKING_TTL: ${BOOKING_TTL:-15m}
+  BOOKING_MINIMUM_FUEL_L: ${BOOKING_MINIMUM_FUEL_L:-5.000}
+  IDEMPOTENCY_TTL: ${IDEMPOTENCY_TTL:-24h}
+  BOOKING_CLEANUP_INTERVAL: ${BOOKING_CLEANUP_INTERVAL:-30s}
+  BOOKING_CLEANUP_BATCH_SIZE: ${BOOKING_CLEANUP_BATCH_SIZE:-100}
+  REFUEL_UNAVAILABLE_DURATION: ${REFUEL_UNAVAILABLE_DURATION:-12h}
+
+services:
+  postgres:
+    image: postgres:18.7-alpine3.24
+    environment:
+      POSTGRES_DB: ${DATABASE_NAME:-carsharing}
+      POSTGRES_USER: carsharing_admin
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in .env}
+      APP_DB_USER: ${DATABASE_USER:-carsharing_app}
+      APP_DB_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
+      MIGRATION_USER: ${MIGRATION_USER:-carsharing_migrator}
+      MIGRATION_PASSWORD: ${MIGRATION_PASSWORD:?Set MIGRATION_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${DATABASE_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./docker/postgres/01-create-app-role.sql:/docker-entrypoint-initdb.d/01-create-app-role.sql:ro
+      - ./docker/postgres/02-create-migration-role.sql:/docker-entrypoint-initdb.d/02-create-migration-role.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+  migrate:
+    build:
+      context: .
+      target: runtime
+    entrypoint: ["/app/migrate"]
+    command: ["up"]
+    environment:
+      DATABASE_HOST: postgres
+      DATABASE_PORT: "5432"
+      DATABASE_NAME: ${DATABASE_NAME:-carsharing}
+      DATABASE_SSLMODE: disable
+      DATABASE_CONNECT_TIMEOUT: ${DATABASE_CONNECT_TIMEOUT:-5s}
+      MIGRATION_USER: ${MIGRATION_USER:-carsharing_migrator}
+      MIGRATION_PASSWORD: ${MIGRATION_PASSWORD:?Set MIGRATION_PASSWORD in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  app:
+    build:
+      context: .
+      target: runtime
+    environment: *app-environment
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8080}:8080"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/readyz"]
+      interval: 10s
+      timeout: 4s
+      retries: 3
+      start_period: 10s
+
+  bootstrap-admin:
+    profiles: [admin]
+    build:
+      context: .
+      target: runtime
+    entrypoint: ["/app/admin"]
+    environment:
+      <<: *app-environment
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      BOOTSTRAP_ADMIN_FIRST_NAME: ${BOOTSTRAP_ADMIN_FIRST_NAME:-Администратор}
+      BOOTSTRAP_ADMIN_LAST_NAME: ${BOOTSTRAP_ADMIN_LAST_NAME:-Системы}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  seed:
+    profiles: [data]
+    build:
+      context: .
+      target: runtime
+    entrypoint: ["/app/data"]
+    command: ["--profile", "demo"]
+    environment:
+      DATABASE_HOST: postgres
+      DATABASE_PORT: "5432"
+      DATABASE_NAME: ${DATABASE_NAME:-carsharing}
+      DATABASE_SSLMODE: disable
+      MIGRATION_USER: ${MIGRATION_USER:-carsharing_migrator}
+      MIGRATION_PASSWORD: ${MIGRATION_PASSWORD:?Set MIGRATION_PASSWORD in .env}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      DEMO_OPERATOR_PASSWORD: ${DEMO_OPERATOR_PASSWORD:-}
+      DEMO_CLIENT_PASSWORD: ${DEMO_CLIENT_PASSWORD:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+
+  test:
+    profiles: [test]
+    build:
+      context: .
+      target: test
+    environment:
+      <<: *app-environment
+      RUN_DB_TESTS: "1"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  postgres_data:

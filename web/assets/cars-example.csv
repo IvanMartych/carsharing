@@ -1,0 +1,2 @@
+vin,registration_number,model_id,tariff_category_id,status,fuel_l,latitude,longitude,maintenance_note
+XTA00000000009001,А901АА77,1,1,in_service,25.000,55.755800,37.617300,Проверить идентификаторы модели и категории перед импортом

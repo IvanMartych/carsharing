@@ -1,0 +1,43 @@
+name: cp-db-carsharing-check
+services:
+  postgres:
+    image: postgres:18.7-alpine3.24
+    environment:
+      POSTGRES_DB: carsharing_test
+      POSTGRES_USER: carsharing_admin
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD}
+      APP_DB_USER: carsharing_app
+      APP_DB_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD}
+      MIGRATION_USER: carsharing_migrator
+      MIGRATION_PASSWORD: ${MIGRATION_PASSWORD:?Set MIGRATION_PASSWORD}
+    # Изолированная тестовая БД не использует рабочий том и не публикует порт.
+    tmpfs: [/var/lib/postgresql]
+    volumes:
+      - ./docker/postgres/01-create-app-role.sql:/docker-entrypoint-initdb.d/01-create-app-role.sql:ro
+      - ./docker/postgres/02-create-migration-role.sql:/docker-entrypoint-initdb.d/02-create-migration-role.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  check:
+    build:
+      context: .
+      target: test
+    entrypoint: [sh, /src/scripts/test-integration.sh]
+    environment:
+      DATABASE_HOST: postgres
+      DATABASE_PORT: "5432"
+      DATABASE_NAME: carsharing_test
+      DATABASE_USER: carsharing_app
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD}
+      DATABASE_SSLMODE: disable
+      MIGRATION_USER: carsharing_migrator
+      MIGRATION_PASSWORD: ${MIGRATION_PASSWORD:?Set MIGRATION_PASSWORD}
+      BOOTSTRAP_ADMIN_EMAIL: admin@carsharing.local
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:?Set BOOTSTRAP_ADMIN_PASSWORD}
+      DEMO_OPERATOR_PASSWORD: ${DEMO_OPERATOR_PASSWORD:?Set DEMO_OPERATOR_PASSWORD}
+      DEMO_CLIENT_PASSWORD: ${DEMO_CLIENT_PASSWORD:?Set DEMO_CLIENT_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
