@@ -6,6 +6,19 @@ const coordinates = [
   { name: 'longitude', label: 'Долгота', type: 'number', number: true, step: '0.000001', min: -180, max: 180, required: true, default: 37.6173 },
 ];
 
+function rublesToKopecks(value) {
+  const match = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(String(value).trim());
+  if (!match) return '';
+  return String(BigInt(match[1]) * 100n + BigInt((match[2] || '').padEnd(2, '0') || '0'));
+}
+
+function elapsedText(seconds) {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const rest = seconds % 60;
+  return hours ? `${hours} ч ${minutes} мин ${rest} сек` : `${minutes} мин ${rest} сек`;
+}
+
 export async function renderCars(root, onBooked) {
   root.append(heading('Куда поедем?', 'Свободные автомобили с действующим тарифом рядом с вами.'));
   const categories = await request('/tariff-categories?limit=100');
@@ -13,13 +26,18 @@ export async function renderCars(root, onBooked) {
     { name: 'radius_m', label: 'Радиус, м', type: 'number', min: 1, max: 100000, default: '10000', required: true },
     { name: 'tariff_category_id', label: 'Категория', options: [{ value: '', label: 'Все категории' }, ...categories.items.map(c => ({ value: c.id, label: c.name }))] },
     { name: 'transmission', label: 'Коробка', options: [{ value: '', label: 'Любая' }, { value: 'automatic', label: 'Автомат' }, { value: 'manual', label: 'Механика' }] },
-    { name: 'max_price_kopecks', label: 'До, коп./мин', type: 'number', min: 0, number: true },
+    { name: 'max_price_rubles', label: 'До, ₽/мин', type: 'number', min: 0, max: 10000, step: '0.01' },
   ];
   const list = el('div');
   let filter = { latitude: 55.7558, longitude: 37.6173, radius_m: '10000' };
   async function load(offset = 0) {
     list.replaceChildren(loading());
-    const result = await request('/available-cars' + query({ ...filter, limit: 12, offset }));
+    const filters = { ...filter };
+    if (filters.max_price_rubles !== undefined && filters.max_price_rubles !== '') {
+      filters.max_price_kopecks = rublesToKopecks(filters.max_price_rubles);
+      delete filters.max_price_rubles;
+    }
+    const result = await request('/available-cars' + query({ ...filters, limit: 12, offset }));
     list.replaceChildren(el('p', { class: 'result-count' }, 'Доступно: ' + result.total),
       result.items.length ? el('div', { class: 'car-grid' }, result.items.map(car =>
         el('article', { class: 'car-card' }, el('div', { class: 'car-card-top' }, badge(car.category_name), el('span', { class: 'muted' }, Math.round(Number(car.distance_m)) + ' м')),
@@ -45,10 +63,21 @@ export async function renderRental(root) {
   const trip = currentTrip.trip;
   const booking = currentBooking.booking;
   if (trip) {
-    const panel = section('Вы в пути', el('p', { class: 'eyebrow' }, 'Автомобиль ' + trip.car_vin),
-      el('div', { class: 'metric' }, money(trip.price_per_minute_kopecks), el('small', {}, ' за минуту')),
-      el('p', { class: 'muted' }, 'Начало: ' + date(trip.started_at)),
-      el('p', {}, 'Сумма рассчитывается при завершении с округлением до полной минуты.'));
+    const currentCost = el('strong', { class: 'metric' });
+    const elapsed = el('p', { class: 'muted' });
+    const difference = new Date(currentTrip.server_time).getTime() - Date.now();
+    const updateMeter = () => {
+      const seconds = Math.max(0, Math.floor((Date.now() + difference - new Date(trip.started_at).getTime()) / 1000));
+      const billableMinutes = Math.max(1, Math.ceil(seconds / 60));
+      currentCost.textContent = money(BigInt(trip.price_per_minute_kopecks) * BigInt(billableMinutes));
+      elapsed.textContent = 'Длительность: ' + elapsedText(seconds);
+    };
+    const meter = setInterval(() => { if (!currentCost.isConnected) clearInterval(meter); else updateMeter(); }, 1000);
+    updateMeter();
+    const panel = section('Вы в пути', el('p', { class: 'eyebrow' }, `${trip.car_brand} ${trip.car_model_name} · ${trip.registration_number}`),
+      currentCost, el('p', { class: 'muted' }, money(trip.price_per_minute_kopecks) + ' за минуту'), elapsed,
+      el('p', { class: 'muted' }, 'Начало поездки: ' + date(trip.started_at)),
+      el('p', {}, 'Текущая сумма обновляется автоматически; итоговый расчёт округляется до полной минуты.'));
     const zoneOptions = zones.items.filter(z => z.is_active);
     const initial = { latitude: trip.start_latitude, longitude: trip.start_longitude };
     const finishForm = form(coordinates, initial, async input => {
@@ -100,11 +129,11 @@ export async function renderHistory(root, offset = 0, filter = null) {
   const fields = [
     { name: 'from', label: 'С (UTC)', type: 'date', required: true },
     { name: 'to', label: 'До, не включая (UTC)', type: 'date', required: true },
-    { name: 'q', label: 'Поиск по VIN' },
+    { name: 'q', label: 'Поиск по машине', placeholder: 'Номер, марка или модель' },
   ];
   root.replaceChildren(heading('История поездок', 'Завершённые поездки и учебные платежи за выбранный период.'),
     el('section', { class: 'panel' }, form(fields, filter, input => renderHistory(root, 0, input), 'Показать')), table([
-    { key: 'car_vin', label: 'Автомобиль' }, { label: 'Начало', render: row => date(row.started_at) },
+    { label: 'Автомобиль', render: row => `${row.car_brand} ${row.car_model_name} · ${row.registration_number}` }, { label: 'Начало', render: row => date(row.started_at) },
     { label: 'Завершение', render: row => date(row.ended_at) }, { key: 'billable_minutes', label: 'Минуты' },
     { label: 'Стоимость', render: row => money(row.total_price_kopecks) },
     { label: 'Оплачено', render: row => money(row.amount_kopecks) },

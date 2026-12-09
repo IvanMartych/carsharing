@@ -203,6 +203,8 @@ func TestApplicationIntegration(t *testing.T) {
 	var operator accounts.User
 	request("POST", "/api/v1/admin/staff", accounts.StaffInput{NewUser: accounts.NewUser{Email: emails[1], Password: password, FirstName: "Test", LastName: "Operator"}, Role: access.Operator}, adminCookie, 201, &operator)
 	operatorCookie := login(emails[1])
+	request("GET", "/api/v1/tariff-prices", nil, operatorCookie, 403, nil)
+	request("GET", "/api/v1/reports/revenue", nil, operatorCookie, 403, nil)
 
 	var model catalog.Model
 	modelInput := catalog.ModelInput{Brand: prefix, ModelName: "Sedan", ModelYear: 2025, Transmission: "automatic", Seats: 5, TankCapacityL: "45.000", ConsumptionLPer100km: "7.125"}
@@ -244,6 +246,22 @@ func TestApplicationIntegration(t *testing.T) {
 	request("POST", "/api/v1/cars", catalog.NewCarInput{VIN: vin, ModelID: model.ID, CarInput: carInput}, operatorCookie, 201, &car)
 	if car.FuelL != "35.125" || model.ConsumptionLPer100km != "7.125" {
 		t.Fatal("exact decimal values changed during round trip")
+	}
+	if err := postgres.WithTransaction(ctx, owner, access.Actor{}, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "SET LOCAL ROLE carsharing_owner"); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, "UPDATE public.cars SET unavailable_until=clock_timestamp()+interval '1 hour' WHERE vin=$1", vin)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var maintenanceCars struct {
+		Items []catalog.Car `json:"items"`
+	}
+	request("GET", "/api/v1/cars?status=maintenance&q="+vin, nil, operatorCookie, 200, &maintenanceCars)
+	if len(maintenanceCars.Items) != 1 || maintenanceCars.Items[0].Status != "in_service" {
+		t.Fatalf("temporary unavailability was not exposed to the maintenance filter: %+v", maintenanceCars.Items)
 	}
 	// Ошибка второй строки не должна сохранять первую. Повтор с исправленным
 	// файлом проверяет реальный HTTP -> service -> PostgreSQL путь импорта.

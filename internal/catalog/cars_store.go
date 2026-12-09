@@ -31,7 +31,7 @@ func (s *store) listCars(ctx context.Context, filter CarFilter) (paging.Page[Car
 		return result, err
 	}
 	condition := ` WHERE ($1 = '' OR strpos(lower(vin || ' ' || registration_number), lower($1)) > 0)
-		AND ($2 = '' OR status = $2) AND ($3::bigint = 0 OR model_id = $3) AND ($4::bigint = 0 OR tariff_category_id = $4)`
+		AND ($2 = '' OR (CASE WHEN unavailable_until > statement_timestamp() THEN 'maintenance' ELSE status END) = $2) AND ($3::bigint = 0 OR model_id = $3) AND ($4::bigint = 0 OR tariff_category_id = $4)`
 	if err := s.pool.QueryRow(ctx, "SELECT count(*) FROM public.cars"+condition,
 		filter.Search, filter.Status, filter.ModelID, filter.CategoryID).Scan(&result.Total); err != nil {
 		return result, err

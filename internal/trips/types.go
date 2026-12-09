@@ -19,6 +19,9 @@ type Trip struct {
 	BookingID             int64      `json:"booking_id,string"`
 	UserID                int64      `json:"user_id,string"`
 	CarVIN                string     `json:"car_vin"`
+	CarRegistrationNumber string     `json:"registration_number"`
+	CarBrand              string     `json:"car_brand"`
+	CarModelName          string     `json:"car_model_name"`
 	TariffPriceID         int64      `json:"tariff_price_id,string"`
 	TariffCategoryID      int64      `json:"tariff_category_id,string"`
 	PricePerMinuteKopecks int64      `json:"price_per_minute_kopecks"`

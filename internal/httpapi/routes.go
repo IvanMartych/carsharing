@@ -10,7 +10,7 @@ func (h *handler) registerApplicationRoutes(mux *http.ServeMux) {
 	mux.Handle("/api/v1/cars/import", h.methods(map[string]http.HandlerFunc{"POST": h.authorized(h.importCars, access.Operator)}))
 	mux.Handle("/api/v1/history/trips", h.methods(map[string]http.HandlerFunc{"GET": h.authorized(h.clientHistory, access.Client)}))
 	mux.Handle("/api/v1/cars/{vin}/orders", h.methods(map[string]http.HandlerFunc{"GET": h.authorized(h.carHistory, access.Operator, access.Admin)}))
-	mux.Handle("/api/v1/reports/{name}", h.methods(map[string]http.HandlerFunc{"GET": h.authorized(h.report, access.Operator, access.Admin)}))
+	mux.Handle("/api/v1/reports/{name}", h.methods(map[string]http.HandlerFunc{"GET": h.authorized(h.report, access.Admin)}))
 	mux.Handle("/api/v1/admin/audit", h.methods(map[string]http.HandlerFunc{"GET": h.authorized(h.audit, access.Admin)}))
 	mux.Handle("/api/v1/admin/reports/refresh", h.methods(map[string]http.HandlerFunc{"POST": h.authorized(h.refreshReport, access.Admin)}))
 	mux.Handle("/api/v1/bookings/{id}/start", h.methods(map[string]http.HandlerFunc{"POST": h.authorized(h.startTrip, access.Client)}))
@@ -72,11 +72,11 @@ func (h *handler) registerApplicationRoutes(mux *http.ServeMux) {
 		"DELETE": h.authorized(h.deleteCategory, access.Admin),
 	}))
 	mux.Handle("/api/v1/tariff-prices", h.methods(map[string]http.HandlerFunc{
-		"GET":  h.authorized(h.listPrices, access.Operator, access.Admin),
+		"GET":  h.authorized(h.listPrices, access.Admin),
 		"POST": h.authorized(h.createPrice, access.Admin),
 	}))
 	mux.Handle("/api/v1/tariff-prices/{id}", h.methods(map[string]http.HandlerFunc{
-		"GET":    h.authorized(h.getPrice, access.Operator, access.Admin),
+		"GET":    h.authorized(h.getPrice, access.Admin),
 		"PUT":    h.authorized(h.updatePrice, access.Admin),
 		"DELETE": h.authorized(h.deletePrice, access.Admin),
 	}))

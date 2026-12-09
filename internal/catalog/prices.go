@@ -58,7 +58,7 @@ func (input *PriceInput) normalize() error {
 }
 
 func (s *Service) ListPrices(ctx context.Context, actor access.Actor, filter PriceFilter) (paging.Page[Price], error) {
-	if err := requireRead(actor, access.Operator, access.Admin); err != nil {
+	if err := requireRead(actor, access.Admin); err != nil {
 		return paging.Page[Price]{}, err
 	}
 	if filter.Search != "" || (filter.From != nil && filter.To != nil && !filter.From.Before(*filter.To)) {
@@ -68,7 +68,7 @@ func (s *Service) ListPrices(ctx context.Context, actor access.Actor, filter Pri
 }
 
 func (s *Service) GetPrice(ctx context.Context, actor access.Actor, id int64) (Price, error) {
-	if err := requireRead(actor, access.Operator, access.Admin); err != nil {
+	if err := requireRead(actor, access.Admin); err != nil {
 		return Price{}, err
 	}
 	return s.store.getPrice(ctx, id)

@@ -15,10 +15,12 @@ const tripColumns = `t.id,t.booking_id,b.user_id,b.car_vin,t.tariff_price_id,p.t
 	t.distance_m::text,t.fuel_used_l::text,t.total_price_kopecks,
 	public.trip_billable_minutes(t.started_at,t.ended_at),
 	extract(epoch FROM t.ended_at-t.started_at)::numeric(20,6)::text,
+	c.registration_number,m.brand,m.model_name,
 	payment.id,payment.trip_id,payment.paid_at,payment.amount_kopecks`
 
 const tripJoins = ` FROM public.trips t JOIN public.bookings b ON b.id=t.booking_id
 	JOIN public.tariff_prices p ON p.id=t.tariff_price_id
+	JOIN public.cars c ON c.vin=b.car_vin JOIN public.car_models m ON m.id=c.model_id
 	LEFT JOIN public.payments payment ON payment.trip_id=t.id `
 
 // Один список столбцов обслуживает чтение поездки и текущую поездку с часами сервера.
@@ -30,6 +32,7 @@ func scanTrip(row pgx.Row, trailing ...any) (Trip, error) {
 		&trip.PricePerMinuteKopecks, &trip.BillingRule, &trip.StartedAt, &trip.StartLatitude, &trip.StartLongitude,
 		&trip.StartFuelL, &trip.ConsumptionLPer100km, &trip.EndedAt, &trip.EndLatitude, &trip.EndLongitude,
 		&trip.FinishZoneID, &trip.DistanceM, &trip.FuelUsedL, &trip.TotalPriceKopecks, &trip.BillableMinutes, &trip.DurationSeconds,
+		&trip.CarRegistrationNumber, &trip.CarBrand, &trip.CarModelName,
 		&paymentID, &paymentTripID, &paidAt, &amount}
 	err := row.Scan(append(targets, trailing...)...)
 	if err != nil {

@@ -45,11 +45,14 @@ func (s *Service) clientHistory(ctx context.Context, userID int64, filter Filter
 	}
 	// Проекция приводит bigint-идентификаторы к строкам до JSON.
 	return s.readPage(ctx, filter.Query, `WITH filtered AS (
-		SELECT trip_id,booking_id,car_vin,started_at,ended_at,tariff_category_id,price_per_minute_kopecks,
-			total_price_kopecks,distance_m,fuel_used_l,billable_minutes,payment_id,amount_kopecks
-		FROM public.v_trip_details WHERE user_id=$1 AND ended_at>=$2 AND ended_at<$3
-			AND ($4='' OR strpos(lower(car_vin),lower($4))>0)
-	), page AS (SELECT trip_id::text AS id,booking_id::text,car_vin,started_at,ended_at,tariff_category_id::text,
+		SELECT t.trip_id,t.booking_id,t.car_vin,t.started_at,t.ended_at,t.tariff_category_id,t.price_per_minute_kopecks,
+			t.total_price_kopecks,t.distance_m,t.fuel_used_l,t.billable_minutes,t.payment_id,t.amount_kopecks,
+			c.registration_number,m.brand,m.model_name
+		FROM public.v_trip_details t JOIN public.cars c ON c.vin=t.car_vin
+		JOIN public.car_models m ON m.id=c.model_id
+		WHERE t.user_id=$1 AND t.ended_at>=$2 AND t.ended_at<$3
+			AND ($4='' OR strpos(lower(t.car_vin || ' ' || c.registration_number || ' ' || m.brand || ' ' || m.model_name),lower($4))>0)
+	), page AS (SELECT trip_id::text AS id,booking_id::text,car_vin,registration_number,brand AS car_brand,model_name AS car_model_name,started_at,ended_at,tariff_category_id::text,
 		price_per_minute_kopecks,total_price_kopecks,distance_m::text,fuel_used_l::text,billable_minutes,payment_id::text,amount_kopecks
 		FROM filtered ORDER BY `+order+` LIMIT $5 OFFSET $6)
 	SELECT (SELECT count(*) FROM filtered),coalesce((SELECT json_agg(row_to_json(page)) FROM page),'[]'::json)`,

@@ -29,8 +29,8 @@
 | `/api/v1/car-models/{id}`, `/api/v1/cars/{vin}` | GET, PUT, DELETE | Чтение: оператор/администратор; изменения: оператор |
 | `/api/v1/tariff-categories`, `/api/v1/finish-zones` | GET, POST | Чтение: все роли; создание: администратор |
 | `/api/v1/tariff-categories/{id}`, `/api/v1/finish-zones/{id}` | GET, PUT, DELETE | Чтение: все роли; изменения: администратор |
-| `/api/v1/tariff-prices` | GET, POST | Чтение: оператор/администратор; создание: администратор |
-| `/api/v1/tariff-prices/{id}` | GET, PUT, DELETE | Чтение: оператор/администратор; изменения: администратор |
+| `/api/v1/tariff-prices` | GET, POST | Чтение: администратор; создание: администратор |
+| `/api/v1/tariff-prices/{id}` | GET, PUT, DELETE | Все операции: администратор |
 
 Клиенту доступны только активные категории и зоны, в том числе при запросе по ID. Служебный список автомобилей клиенту недоступен: клиентский поиск с проверкой доступности появится отдельно. Права оператора не наследуются администратору автоматически — это соответствует [матрице ролей](specification.md).
 
@@ -41,7 +41,7 @@
 | Сотрудники | `id`, `email`, `created_at` | `role`, `is_active` |
 | Клиенты | `id`, `email`, `created_at` | `is_active` |
 | Модели | `id`, `brand`, `model_name`, `model_year` | — |
-| Автомобили | `vin`, `registration_number`, `fuel_l`, `status` | `status`, `model_id`, `tariff_category_id` |
+| Автомобили | `vin`, `registration_number`, `fuel_l`, `status` | `status` (включает временно недоступные для заправки), `model_id`, `tariff_category_id` |
 | Категории | `id`, `name`, `created_at` | `is_active` |
 | Зоны | `id`, `name`, `radius_m` | `is_active` |
 | Цены | `id`, `valid_from`, `price_per_minute_kopecks` | `tariff_category_id`, `from`, `to` — пересечение периодов |

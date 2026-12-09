@@ -69,7 +69,7 @@ func QuerySQL(name string) (string, error) {
 }
 
 func (s *Service) Report(ctx context.Context, actor access.Actor, name string, filter Filter) (Snapshot, error) {
-	if !access.Allowed(actor.Role, access.Operator, access.Admin) {
+	if actor.Role != access.Admin {
 		return Snapshot{}, apperr.Denied()
 	}
 	if err := filter.normalize(); err != nil {

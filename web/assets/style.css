@@ -52,6 +52,8 @@ p { line-height: 1.6; }
 .field { display: flex; flex-direction: column; gap: 8px; min-width: 0; font-size: 12px; font-weight: 600; }
 .field input, .field select { width: 100%; border: 1px solid #d2dcd4; background: #fcfdf9; border-radius: 8px; padding: 11px 12px; font-size: 14px; color: var(--ink); min-height: 43px; }
 .field small { font-weight: 400; }
+.field .field-error { color: #a2322b; font-size: 11px; line-height: 1.4; }
+.field [aria-invalid="true"] { border-color: #b64038; background: #fff8f6; outline-color: #b64038; }
 .field.checkbox { flex-direction: row; align-items: center; padding-top: 22px; }
 .field.checkbox input { width: 20px; min-height: 20px; }
 .form-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; align-items: center; gap: 16px; }

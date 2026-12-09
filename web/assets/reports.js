@@ -55,8 +55,8 @@ export async function renderCarHistory(root) {
     const { vin, ...parameters } = range(filter);
     const result = await request('/cars/' + encodeURIComponent(vin.trim().toUpperCase()) + '/orders' + query({ ...parameters, limit: 20, offset, order: 'desc' }));
     body.replaceChildren(table([{ key: 'id', label: 'Бронь' }, { key: 'user_id', label: 'Клиент ID' },
-      { label: 'Создана', render: row => date(row.created_at) }, { label: 'Статус', render: row => badge(row.booking_status) },
-      { key: 'trip_id', label: 'Поездка' }, { label: 'Стоимость', render: row => money(row.total_price_kopecks) },
+      { label: 'Создана', render: row => date(row.created_at) }, { label: 'Статус брони', render: row => badge(row.booking_status) },
+      { label: 'Статус поездки', render: row => !row.trip_id ? 'Не начата' : row.ended_at ? 'Завершена' : 'В поездке' }, { label: 'Стоимость', render: row => money(row.total_price_kopecks) },
       { label: 'Платёж', render: row => money(row.amount_kopecks) }], result.items), pager(result, load));
   }
   root.append(heading('История автомобиля', 'Все бронирования, включая отменённые и истёкшие.'),

@@ -152,7 +152,7 @@ func newBookingFixture(t *testing.T) *bookingFixture {
 		}
 		for i, vin := range fixture.vins {
 			if _, err := tx.Exec(ctx, `INSERT INTO public.cars (vin,registration_number,model_id,tariff_category_id,fuel_l,latitude,longitude)
-				VALUES ($1,$2,$3,$4,5,55.75,$5::text::numeric)`, vin, hex.EncodeToString(secret)+fmt.Sprint(i), model, fixture.category, []string{"37.610000", "37.611000"}[i]); err != nil {
+				VALUES ($1,$2,$3,$4,5,55.75,$5::text::numeric)`, vin, strings.ToUpper(hex.EncodeToString(secret)+fmt.Sprint(i)), model, fixture.category, []string{"37.610000", "37.611000"}[i]); err != nil {
 				return err
 			}
 		}

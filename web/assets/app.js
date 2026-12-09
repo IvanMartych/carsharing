@@ -50,8 +50,9 @@ function authentication(register = false) {
 
 function tabs() {
   if (user.role === 'client') return [['cars', 'Автомобили'], ['rental', 'Моя поездка'], ['history', 'История'], ['profile', 'Профиль']];
-  const result = [['fleet', 'Автопарк'], ['models', 'Модели'], ['categories', 'Категории'], ['prices', 'Тарифы'],
-    ['zones', 'Зоны завершения'], ['car-history', 'История автомобиля'], ['reports', 'Аналитика']];
+  const result = [['fleet', 'Автопарк'], ['models', 'Модели'], ['categories', 'Категории'],
+    ['zones', 'Зоны завершения'], ['car-history', 'История автомобиля']];
+  if (user.role === 'admin') result.push(['prices', 'Тарифы'], ['reports', 'Аналитика']);
   if (user.role === 'admin') result.push(['staff', 'Сотрудники'], ['clients', 'Клиенты'], ['audit', 'Журнал изменений']);
   return [...result, ['profile', 'Профиль']];
 }
@@ -64,8 +65,9 @@ async function render() {
   navigation.hidden = false;
   navigation.replaceChildren(el('p', { class: 'nav-label' }, labels[user.role]),
     ...available.map(([id, label]) => el('a', { href: '#' + id, class: 'nav-link' + (id === key ? ' selected' : '') }, label)));
-  account.replaceChildren(el('span', { class: 'avatar' }, user.first_name.slice(0, 1)),
-    el('span', { class: 'account-name' }, user.first_name), button('Выйти', async () => {
+  const firstName = user.first_name || user.email || 'Пользователь';
+  account.replaceChildren(el('span', { class: 'avatar' }, firstName.slice(0, 1)),
+    el('span', { class: 'account-name' }, firstName), button('Выйти', async () => {
       await request('/auth/logout', { method: 'POST', body: {} });
       clearCommands(); user = null; await render();
     }, 'text-button'));
@@ -91,7 +93,14 @@ async function render() {
   }
 }
 
-window.addEventListener('hashchange', render);
+async function renderSafely() {
+  try { await render(); }
+  catch (error) {
+    view.replaceChildren(heading('Не удалось загрузить кабинет', error.message || 'Обновите страницу и попробуйте ещё раз.'), button('Повторить', renderSafely));
+  }
+}
+
+window.addEventListener('hashchange', renderSafely);
 window.addEventListener('session-expired', () => {
   if (user) { user = null; clearCommands(); authentication(); notify('Войдите в аккаунт снова', 'error'); }
 });
@@ -101,4 +110,4 @@ try {
 } catch (error) {
   if (error.status !== 401) showError(error);
 }
-await render();
+await renderSafely();

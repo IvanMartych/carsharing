@@ -23,7 +23,7 @@ function configuration(key, lookups) {
         select('status', 'Состояние', choices([['in_service', 'В эксплуатации'], ['maintenance', 'Обслуживание'], ['retired', 'Архив']])),
         decimal('fuel_l', 'Топливо, л', { min: 0, max: 200 }), ...coordinates,
         datetime('unavailable_until', 'Недоступен до', false), { name: 'maintenance_note', label: 'Заметка об обслуживании', nullable: true }],
-      columns: [column('vin', 'VIN'), column('registration_number', 'Госномер'), { label: 'Состояние', render: row => badge(row.status) },
+      columns: [column('vin', 'VIN'), column('registration_number', 'Госномер'), { label: 'Состояние', render: row => row.unavailable_until && new Date(row.unavailable_until) > new Date() ? badge('maintenance') : badge(row.status) },
         column('fuel_l', 'Топливо, л'), { label: 'Недоступен до', render: row => date(row.unavailable_until) }] },
     models: { title: 'Модели автомобилей', endpoint: '/car-models', writer: 'operator',
       fields: [text('brand', 'Марка'), text('model_name', 'Модель'), number('model_year', 'Год', { min: 1886, max: 2100 }),
@@ -75,6 +75,8 @@ export async function renderCatalog(root, key, user) {
   const writable = user.role === config.writer;
   const body = el('div');
   let search = '';
+  let status = '';
+  const searchPlaceholder = { fleet: 'VIN или госномер', models: 'Марка или модель', categories: 'Название категории', prices: 'Тарифная категория', zones: 'Название зоны', staff: 'Имя или email', clients: 'Имя или email' }[key] || 'Название или номер';
 
   function edit(row = null) {
     const definitions = config.fields.filter(def => row ? !def.createOnly : !def.editOnly);
@@ -125,7 +127,7 @@ export async function renderCatalog(root, key, user) {
   }
 
   async function load(offset = 0) {
-    const result = await request(config.endpoint + query({ q: key === 'prices' ? '' : search, limit: 20, offset }));
+    const result = await request(config.endpoint + query({ q: key === 'prices' ? '' : search, status: key === 'fleet' ? status : '', limit: 20, offset }));
     const columns = [...config.columns];
     if (writable || config.clients) columns.push({ label: 'Действия', render: row => el('div', { class: 'button-row' },
       ...(config.clients ? [button(row.is_active ? 'Заблокировать' : 'Разблокировать', async () => {
@@ -137,8 +139,8 @@ export async function renderCatalog(root, key, user) {
   }
 
   root.append(heading(config.title, 'Справочники и операции вашего автопарка.', writable ? button('＋ Добавить', () => edit()) : null),
-    el('section', { class: 'panel' }, form([{ name: 'q', label: 'Поиск', placeholder: 'Введите часть названия, номера или email' }], {}, async input => {
-      search = input.q; await load();
+    el('section', { class: 'panel' }, form([{ name: 'q', label: 'Поиск', placeholder: searchPlaceholder }, ...(key === 'fleet' ? [select('status', 'Состояние', choices([['', 'Все состояния'], ['in_service', 'В эксплуатации'], ['maintenance', 'Обслуживание'], ['retired', 'Архив']]))] : [])], { status }, async input => {
+      search = input.q; status = input.status || ''; await load();
     }, 'Найти'), key === 'prices' ? el('p', { class: 'muted' }, 'Поиск по тексту для истории тарифов не применяется. Новая цена начинает действовать в будущем; использованные цены сохраняются.') : null,
     key === 'fleet' && writable ? button('Импорт CSV', importCSV, 'button secondary') : null), body);
   await load();

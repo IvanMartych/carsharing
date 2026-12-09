@@ -53,7 +53,7 @@ func TestKnownAnalyticsIntegration(t *testing.T) {
 	from := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	until := from.AddDate(0, 0, 2)
 	filter := Filter{Query: paging.Query{Limit: 100}, From: &from, To: &until}
-	actor := access.Actor{Role: access.Operator}
+	actor := access.Actor{Role: access.Admin}
 	revenue, err := service.Report(ctx, actor, "revenue", filter)
 	if err != nil {
 		t.Fatal(err)
@@ -110,5 +110,36 @@ func TestKnownAnalyticsIntegration(t *testing.T) {
 	}
 	if bookings != 6 || used != 4 || cancelled != 1 || expired != 1 {
 		t.Fatal("Q06 conversion differs from known cohort")
+	}
+	var clientID int64
+	if err := pool.QueryRow(ctx, "SELECT id FROM public.users WHERE email='client@carsharing.local'").Scan(&clientID); err != nil {
+		t.Fatal(err)
+	}
+	history, err := service.ClientHistory(ctx, access.Actor{UserID: clientID, Role: access.Client}, filter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if history.Total != 4 {
+		t.Fatalf("client history returned %d trips", history.Total)
+	}
+	var firstTrip struct {
+		RegistrationNumber string `json:"registration_number"`
+		Brand              string `json:"car_brand"`
+		Model              string `json:"car_model_name"`
+	}
+	if err := json.Unmarshal(history.Items[0], &firstTrip); err != nil {
+		t.Fatal(err)
+	}
+	if firstTrip.RegistrationNumber == "" || firstTrip.Brand != "Lada" || firstTrip.Model != "Vesta" {
+		t.Fatalf("client history lacks car identity: %+v", firstTrip)
+	}
+}
+
+func TestReportsAreAdminOnly(t *testing.T) {
+	service := &Service{}
+	for _, role := range []access.Role{access.Client, access.Operator} {
+		if _, err := service.Report(context.Background(), access.Actor{Role: role}, "revenue", Filter{}); err == nil {
+			t.Fatalf("%s read admin reports", role)
+		}
 	}
 }
