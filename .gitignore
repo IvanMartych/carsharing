@@ -9,3 +9,4 @@
 *.exe
 *.test
 *.log
+/docs_1/

@@ -20,6 +20,7 @@ func main() {
 		os.Exit(1)
 	}
 }
+
 func run() error {
 	profile := flag.String("profile", "demo", "control, demo or large")
 	count := flag.Int("trips", 0, "number of completed trips")

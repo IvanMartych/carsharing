@@ -162,6 +162,7 @@ CREATE TABLE public.bookings (
         END
     )
 );
+
 -- В предикате нет текущего времени: просроченные строки закрываются операцией бронирования.
 CREATE UNIQUE INDEX bookings_one_active_per_client_uidx ON public.bookings (user_id) WHERE status = 'active';
 CREATE UNIQUE INDEX bookings_one_active_per_car_uidx ON public.bookings (car_vin) WHERE status = 'active';

@@ -92,14 +92,3 @@ docs/                модель, результаты, демонстраци�
 
 Go разделяет HTTP, сценарии и SQL. Денежные значения — int64 в копейках; bigint ID передаются JSON-строками. Для точных дробей топлива/расхода/радиуса используются decimal-строки и numeric PostgreSQL. Время хранится в timestamptz/UTC. Для параметров SQL используются placeholders; сортировки и отчёты выбираются из закрытых списков.
 
-## Материалы
-
-- [Спецификация](docs/specification.md), [модель данных](docs/data_model.md), [ER-схема](docs/er.mmd).
-- [Бизнес-логика по ролям](docs/business_logic_by_role.md) — сценарии клиента, оператора и администратора.
-- [Реализация требований ТЗ](docs/implementation_by_tz.md) — разбор пунктов и подпунктов для подготовки к защите.
-- [История и аналитика](docs/analytics.md), [данные и CSV](docs/datasets.md), [транзакции](docs/concurrency.md).
-- [Проверки и ограничения](docs/testing.md), [измерения и планы](docs/performance.md).
-- [Сценарий защиты](docs/defense.md), [итоги этапов 7–13](docs/completion.md).
-- [OpenAPI](api/openapi.yaml), также `GET /openapi.yaml` в работающем сервисе.
-- [Пояснительная записка PDF](docs/coursework_report.pdf), [редактируемый текст](docs/coursework_report.md).
-- [Общий план](../DEVELOPMENT_PLAN.md), [прослеживаемость требований](docs/requirements.md).
